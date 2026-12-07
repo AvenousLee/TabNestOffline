@@ -102,6 +102,16 @@ export function setBadge(count: number): void {
   void chrome.action.setBadgeBackgroundColor({ color: '#d64c78' });
 }
 
+/** Whether TabNest may already talk to a server (no prompt; works outside a click). */
+export async function hasHostAccess(origin: string): Promise<boolean> {
+  if (typeof chrome === 'undefined' || !chrome.permissions) return true;
+  try {
+    return await chrome.permissions.contains({ origins: [`${origin.replace(/\/+$/, '')}/*`] });
+  } catch {
+    return true;
+  }
+}
+
 /** Ask for access to a git server (needed before syncing with a self-hosted Forgejo). Must run from a click. */
 export async function requestHostAccess(origin: string | string[]): Promise<boolean> {
   if (typeof chrome === 'undefined' || !chrome.permissions) return true;

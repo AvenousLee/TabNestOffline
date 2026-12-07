@@ -5,9 +5,9 @@ import * as db from '../storage/storage';
 import { newId, nowIso } from '../lib/util';
 import { hashContent } from '../lib/spaceFile';
 import { lockNote, unlockNote } from '../lib/lock';
-import { followsOthers, isReadOnly, mergePending, mergeSyncResult, replaceBadFile, resolvePending, syncSpace, type Resolution } from '../sync/engine';
+import { followsOthers, isReadOnly, mergePending, mergeSyncResult, replaceBadFile, resolvePending, syncOrigin, syncSpace, type Resolution } from '../sync/engine';
 import { matchRemoteForUrl } from '../sync/providers';
-import { setBadge } from '../browser/tabs';
+import { requestHostAccess, setBadge } from '../browser/tabs';
 
 import { SPACE_COLORS } from '../lib/colors';
 export { SPACE_COLORS };
@@ -74,6 +74,8 @@ interface State {
   deleteRemote(id: string): void;
 
   syncNow(spaceId: string, manual?: boolean): Promise<void>;
+  /** From a click: make sure Chrome allows the space's server (asks if needed), then sync. */
+  syncFromClick(spaceId: string): Promise<void>;
   resolve(spaceId: string, choice: Resolution | 'keep-both' | 'merge'): Promise<void>;
   dismissMergeNotes(spaceId: string): void;
   /** Mark spaces that have no owner yet as yours (done when you share them). */
@@ -408,6 +410,15 @@ export const useStore = create<State>()((set, get) => {
       } finally {
         set((s) => ({ syncing: { ...s.syncing, [spaceId]: false } }));
       }
+    },
+
+    syncFromClick(spaceId) {
+      const space = get().spaces.find((s) => s.id === spaceId);
+      const origin = space && syncOrigin(space, get().remotes);
+      // Not async before the request: Chrome only shows its prompt straight from the click.
+      // If access is already there it answers yes without asking.
+      const asked = origin ? requestHostAccess(origin).catch(() => false) : Promise.resolve(true);
+      return asked.then(() => get().syncNow(spaceId, true));
     },
 
     async resolve(spaceId, choice) {

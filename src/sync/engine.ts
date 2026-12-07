@@ -12,7 +12,8 @@
 import type { PendingUpdate, Remote, Space, SpaceContent, SpaceFile } from '../types';
 import { contentOf, hashContent, parseSpaceFile, serializeSpaceFile, toSpaceFile } from '../lib/spaceFile';
 import { nowIso } from '../lib/util';
-import { fetchTarget, findRemote, putRepoFile, type RemoteFile } from './providers';
+import { fetchTarget, findRemote, putRepoFile, remoteOrigin, type RemoteFile } from './providers';
+import { hasHostAccess } from '../browser/tabs';
 import { mergeSpaces } from './merge';
 
 export type Decision =
@@ -66,12 +67,49 @@ export interface SyncIO {
   push: (space: Space, remotes: Remote[], text: string, sha: string | undefined) => Promise<string>;
 }
 
+/** The server a space syncs with (where Chrome must allow TabNest to connect). */
+export function syncOrigin(space: Space, remotes: Remote[]): string | undefined {
+  const t = space.sync?.target;
+  if (!t) return undefined;
+  try {
+    if (t.type === 'url') return new URL(t.url).origin;
+    const r = remotes.find((x) => x.id === t.remoteId);
+    return r ? remoteOrigin(r) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Sync errors caused by Chrome not (or no longer) allowing TabNest to reach the server. */
+export const NO_ACCESS_TEXT = 'isn’t allowed to reach';
+export const isNoAccessError = (msg: string | undefined) => !!msg && msg.includes(NO_ACCESS_TEXT);
+
+/**
+ * Self-hosted servers (e.g. Forgejo) need Chrome's permission, given with a click. Without it
+ * every request fails as "could not reach", e.g. after a restore or reinstall. Say so plainly.
+ */
+async function explainNoAccess(e: unknown, space: Space, remotes: Remote[]): Promise<unknown> {
+  const origin = syncOrigin(space, remotes);
+  if (!origin || (await hasHostAccess(origin))) return e;
+  return new Error(`TabNest ${NO_ACCESS_TEXT} ${new URL(origin).host} yet. Click “Allow access” and choose Allow.`);
+}
+
 export const realIO: SyncIO = {
-  fetch: (space, remotes) => fetchTarget(space.sync!.target, remotes),
-  push: (space, remotes, text, sha) => {
+  fetch: async (space, remotes) => {
+    try {
+      return await fetchTarget(space.sync!.target, remotes);
+    } catch (e) {
+      throw await explainNoAccess(e, space, remotes);
+    }
+  },
+  push: async (space, remotes, text, sha) => {
     const t = space.sync!.target;
     if (t.type !== 'repo' || t.follow) throw new Error('This space follows someone else and is read-only.');
-    return putRepoFile(findRemote(t.remoteId, remotes), t.path, text, sha, `TabNest: update "${space.name}"`);
+    try {
+      return await putRepoFile(findRemote(t.remoteId, remotes), t.path, text, sha, `TabNest: update "${space.name}"`);
+    } catch (e) {
+      throw await explainNoAccess(e, space, remotes);
+    }
   },
 };
 

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Card, Space } from '../types';
 import { defaultSpaceId, useStore } from '../store/store';
 import { relativeTime } from '../lib/util';
-import { isReadOnly } from '../sync/engine';
+import { isNoAccessError, isReadOnly } from '../sync/engine';
 import { KIND_NAMES } from '../sync/providers';
 import { acceptsDrop, endDrag, readDrop } from './dnd';
 import { CollectionView } from './CollectionView';
@@ -154,7 +154,7 @@ function SyncChip({ space, onSetup }: { space: Space; onSetup: () => void }) {
     <button
       className={`sync-chip${err ? ' err' : pending ? ' warn' : ''}`}
       title={err ?? s.syncMessage[space.id] ?? `Syncs with ${where}. Click to sync now.`}
-      onClick={() => void s.syncNow(space.id, true)}
+      onClick={() => void s.syncFromClick(space.id)}
       disabled={busy}
     >
       <Icon name={err ? 'alert' : 'sync'} className={busy ? 'spin' : ''} />
@@ -170,7 +170,8 @@ function SyncErrorBanner({ space, onUpdateToken, onSettings }: { space: Space; o
   const err = space.sync?.lastError;
   if (!err) return null;
   const t = space.sync!.target;
-  const tokenProblem = t.type === 'repo' && /token|401|403|sign in|permission|reconnect/i.test(err);
+  const noAccess = isNoAccessError(err);
+  const tokenProblem = !noAccess && t.type === 'repo' && /token|401|403|sign in|permission|reconnect/i.test(err);
   // Name the exact repo, so a wrong one is obvious right where the problem shows up.
   const remote = t.type === 'repo' ? s.remotes.find((r) => r.id === t.remoteId) : undefined;
   const where = remote
@@ -198,6 +199,11 @@ function SyncErrorBanner({ space, onUpdateToken, onSettings }: { space: Space; o
         )}{' '}
         {err}
       </span>
+      {noAccess && (
+        <button className="btn primary" onClick={() => void s.syncFromClick(space.id)} disabled={s.syncing[space.id]}>
+          Allow access
+        </button>
+      )}
       {tokenProblem && (
         <button className="btn primary" onClick={() => onUpdateToken(t.remoteId)}>
           Update token
@@ -212,7 +218,7 @@ function SyncErrorBanner({ space, onUpdateToken, onSettings }: { space: Space; o
           Replace it with this space
         </button>
       )}
-      <button className="btn" onClick={() => void s.syncNow(space.id, true)} disabled={s.syncing[space.id]}>
+      <button className="btn" onClick={() => void s.syncFromClick(space.id)} disabled={s.syncing[space.id]}>
         Try again
       </button>
       <button className="btn ghost" onClick={onSettings}>
