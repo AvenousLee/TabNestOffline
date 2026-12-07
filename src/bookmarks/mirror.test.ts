@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Space } from '../types';
-import { ensureRoot, pull, push, shapeOf, startLink, UNSORTED_TITLE, type BmNode, type BookmarkApi, type BookmarkLink } from './mirror';
+import { ensureRoot, LOOSE_TITLE, pairFolder, pull, push, shapeOf, startLink, type BmNode, type BookmarkApi, type BookmarkLink } from './mirror';
 
 /** An in-memory bookmark tree that behaves like chrome.bookmarks (move index = position before removal). */
 function fakeBookmarks() {
@@ -40,6 +40,7 @@ function fakeBookmarks() {
       return view(id, false);
     },
     update: async (id, ch) => {
+      if (must(id).parentId === '0') throw new Error("Can't modify the root bookmark folders.");
       Object.assign(must(id), ch);
       return view(id, false);
     },
@@ -134,14 +135,18 @@ describe('bookmark mirror', () => {
     expect(docs.cards[0].id).toBe('k3');
   });
 
-  it('a new folder in Chrome becomes a collection; loose bookmarks go to Unsorted', async () => {
+  it('a new folder in Chrome becomes a collection; loose bookmarks go to Loose bookmarks', async () => {
     const { api, sp, link } = await linked();
     const f = await api.create({ parentId: link.folderId, title: 'Reading' });
     await api.create({ parentId: f.id, title: 'Blog', url: 'https://example.com/blog' });
     await api.create({ parentId: link.folderId, title: 'Loose', url: 'https://example.com/loose' });
     const res = await pull(api, sp, link);
-    expect(res.space.collections.map((c) => c.name)).toEqual(['Tools', 'Docs', 'Reading', UNSORTED_TITLE]);
-    expect(res.space.collections[3].cards.map((c) => c.title)).toEqual(['Loose']);
+    expect(res.space.collections.map((c) => c.name)).toEqual([LOOSE_TITLE, 'Tools', 'Docs', 'Reading']);
+    expect(res.space.collections[0].cards.map((c) => c.title)).toEqual(['Loose']);
+    // The bookmark stays where it is in Chrome.
+    const again = await push(api, res.space, res.link);
+    expect((await api.getChildren(link.folderId)).map((n) => n.title)).toEqual(['Tools', 'Docs', 'Reading', 'Loose']);
+    expect(again.link.loose).toBe(res.space.collections[0].id);
   });
 
   it('pushes edits made in TabNest: rename, reorder, move between collections, delete', async () => {
@@ -181,7 +186,7 @@ describe('bookmark mirror', () => {
   it('reuses a same-named folder (e.g. from another PC via Chrome sync) and pairs matching items', async () => {
     const { api, root, sp, link, nodes } = await linked();
     const again = await startLink(api, sp, root, new Set());
-    expect(again).toEqual({ folderId: link.folderId, cols: link.cols, cards: link.cards });
+    expect(again).toEqual({ folderId: link.folderId, cols: link.cols, cards: link.cards, made: true });
     const before = nodes.size;
     await push(api, sp, again);
     expect(nodes.size).toBe(before); // nothing duplicated
@@ -191,5 +196,80 @@ describe('bookmark mirror', () => {
     const { api, sp, link } = await linked();
     expect(link.hash).toBe(shapeOf(sp));
     expect((await pull(api, sp, link)).link.hash).toBe(shapeOf(sp));
+  });
+
+  describe('linked to the Bookmarks bar', () => {
+    /** A bar with a mix of folders and loose bookmarks, like most people's. */
+    async function bar() {
+      const fb = fakeBookmarks();
+      const { api } = fb;
+      await api.create({ parentId: '1', title: 'Google', url: 'https://google.com/' });
+      const game = await api.create({ parentId: '1', title: 'Game' });
+      await api.create({ parentId: game.id, title: 'Steam', url: 'https://store.steampowered.com/' });
+      const deeper = await api.create({ parentId: game.id, title: 'Old games' });
+      await api.create({ parentId: deeper.id, title: 'Retro', url: 'https://retro.example/' });
+      await api.create({ parentId: '1', title: 'Wikipedia', url: 'https://wikipedia.org/' });
+      const novels = await api.create({ parentId: '1', title: 'Novels' });
+      await api.create({ parentId: novels.id, title: 'Book 1', url: 'https://books.example/1' });
+      const sp: Space = { id: 'b', name: 'Bookmarks bar', color: '#000', updatedAt: '2026-01-01T00:00:00.000Z', share: { mode: 'snapshot' }, collections: [] };
+      const res = await pull(api, sp, await pairFolder(api, sp, '1'));
+      return { ...fb, game, novels, sp: res.space, link: res.link };
+    }
+
+    it('reads the bar: folders become collections, loose bookmarks one collection, deeper folders left out', async () => {
+      const { sp } = await bar();
+      expect(sp.collections.map((c) => [c.name, c.cards.map((k) => k.title)])).toEqual([
+        [LOOSE_TITLE, ['Google', 'Wikipedia']],
+        ['Game', ['Steam']],
+        ['Novels', ['Book 1']],
+      ]);
+    });
+
+    it('changes nothing in Chrome by just reading it', async () => {
+      const { api, sp, link, dump } = await bar();
+      const before = JSON.stringify(dump('1'));
+      const res = await push(api, sp, link);
+      expect(JSON.stringify(dump('1'))).toBe(before);
+      expect((await pull(api, sp, res.link)).changed).toBe(false);
+    });
+
+    it('organising in TabNest changes the bar, keeping the mix of folders and bookmarks', async () => {
+      const { api, sp, link, dump } = await bar();
+      const [loose, game, novels] = sp.collections;
+      const edited: Space = {
+        ...sp,
+        name: 'My bar', // Chrome's own folders can't be renamed: stays "Bookmarks bar"
+        collections: [
+          { ...loose, cards: [loose.cards[1]] }, // Google moved into Novels
+          { ...novels, name: 'To read', cards: [loose.cards[0], ...novels.cards] },
+          game, // Game and Novels swapped
+        ],
+      };
+      await push(api, edited, link);
+      expect(dump('1')).toEqual({
+        'Bookmarks bar': [
+          { 'To read': ['Google <https://google.com/>', 'Book 1 <https://books.example/1>'] },
+          'Wikipedia <https://wikipedia.org/>',
+          { Game: ['Steam <https://store.steampowered.com/>', { 'Old games': ['Retro <https://retro.example/>'] }] },
+        ],
+      });
+    });
+
+    it('leaves the TabNest folder (other spaces) out', async () => {
+      const { api, sp, link } = await bar();
+      const root = await ensureRoot(api);
+      const res = await pull(api, sp, link, new Set([root]));
+      expect(res.changed).toBe(false);
+      await push(api, res.space, res.link);
+      expect((await api.get(root))[0].title).toBe('TabNest');
+    });
+
+    it('a deleted loose card removes the bookmark; a new collection becomes a folder at the end', async () => {
+      const { api, sp, link, dump } = await bar();
+      const [loose, ...rest] = sp.collections;
+      await push(api, { ...sp, collections: [{ ...loose, cards: [loose.cards[0]] }, ...rest, { id: 'n', name: 'New', cards: [{ id: 'x', title: 'X', url: 'https://x.example/' }] }] }, link);
+      const top = (dump('1') as Record<string, unknown[]>)['Bookmarks bar'];
+      expect(top.map((x) => (typeof x === 'string' ? x : Object.keys(x as object)[0]))).toEqual(['Google <https://google.com/>', 'Game', 'Novels', 'New']);
+    });
   });
 });

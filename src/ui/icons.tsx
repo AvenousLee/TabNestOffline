@@ -23,6 +23,7 @@ const PATHS = {
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   home: 'M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10',
   bookmark: 'M6 3h12v18l-6-4-6 4z',
+  folder: 'M3 6h6l2 2h10v11H3z',
   lock: 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3',
   tabs: 'M3 7h18v13H3zM3 7l2-3h6l2 3',
   calendar: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5',

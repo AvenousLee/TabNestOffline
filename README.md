@@ -212,20 +212,27 @@ If Chrome hasn't allowed TabNest to reach a self-hosted server (for example afte
 
 ## Spaces in Chrome bookmarks
 
-*Space settings → General →* **Show this space in Chrome bookmarks** mirrors a space as a bookmark folder, both ways:
+A space can be linked to a Chrome bookmark folder and kept the same both ways:
 
 ```
-Bookmarks bar / TabNest / <space> / <collection> / <card bookmarks>
+<folder>                         = the space      (e.g. Bookmarks bar, Other bookmarks, or any folder)
+<folder> / <sub folder>          = a collection
+<folder> / <sub folder> / <link> = a card
+<folder> / <link>                = a card in "Loose bookmarks"
 ```
 
-- Edit either side (rename, add, move, delete) and the other follows, even with no TabNest tab open (the background worker does it).
-- Chrome asks once for access to your bookmarks the first time you turn it on.
-- Note cards (no link) and card descriptions, pictures and locks stay in TabNest only. Bookmarks dropped straight into the space
-  folder move into an **Unsorted** collection; deeper sub-folders stay in Chrome only.
-- Deleting the folder in Chrome stops the mirror (the space stays). Turning it off asks whether to delete the folder too.
-- It's a per-device setting, not synced or backed up. With Chrome's bookmark sync on several PCs, turning it on again finds the
-  existing folder instead of making a second one.
-- A space that follows someone else is only mirrored one way (their copy wins).
+- **Sidebar → From Chrome bookmarks**: tick folders (e.g. *Bookmarks bar*); each becomes a space filled with what's already there.
+  Nothing in Chrome moves just by reading it.
+- **Space settings → General → Chrome bookmarks**: link an existing space to a folder, to a new folder in **TabNest** on the
+  bookmarks bar, or unlink it. Linking a space that already has collections pairs folders by name and bookmarks by link.
+- Organise in TabNest (rename, add, move, delete, reorder) and the bookmarks change too; edit in Chrome and the space follows,
+  even with no TabNest tab open (the background worker does it). Where folders and loose bookmarks are mixed on the bar, they keep their spots.
+- Chrome asks once for access to your bookmarks.
+- Note cards (no link) and card descriptions, pictures and locks stay in TabNest only. Folders deeper than a collection stay in Chrome only.
+  Chrome's own folders (Bookmarks bar, Other bookmarks) keep their names when the space is renamed.
+- Deleting the folder in Chrome or the space in TabNest ends the link; the other side stays. Unlinking only offers to delete
+  a folder TabNest made — your own folders are always kept.
+- It's a per-device setting, not synced or backed up. A space that follows someone else is only mirrored one way (their copy wins).
 
 ## Backup & restore
 
@@ -306,7 +313,7 @@ The link can include `{version}` and `{browser}`: TabNest fills them in. With Go
 | `src/about.ts` | Credits shown in *Settings → About TabNest* |
 | `src/browser/tabs.ts` | All Chrome tab/permission calls. Port this one file to support Edge or Firefox |
 | `src/storage/storage.ts` | chrome.storage (or localStorage in dev), one key per space |
-| `src/bookmarks/` | Space ↔ Chrome bookmark folder mirror (`mirror.ts`, tested), its background runner and the on/off switch |
+| `src/bookmarks/` | Space ↔ Chrome bookmark folder mirror (`mirror.ts`, tested), its background runner, folder list and link/unlink |
 | `src/background.ts` | Service worker: 15-minute update checks, toolbar badge, bookmark mirror |
 | `src/ui/` | React UI (`SettingsPage`, `calendar/`, `dialogs/`, …) |
 

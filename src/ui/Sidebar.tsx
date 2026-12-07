@@ -4,17 +4,22 @@ import { acceptsDrop, draggingKind, endDrag, readDrop, reorderIndex, startDrag }
 import { Icon } from './icons';
 import { InlineEdit } from './InlineEdit';
 import { followsOthers } from '../sync/engine';
+import { canMirrorBookmarks } from '../bookmarks/links';
 
 export function Sidebar({
   onRemotes,
   onImport,
   onShareMany,
+  onSpaceSettings,
+  onFromBookmarks,
   collapsed,
   onToggle,
 }: {
   onRemotes: () => void;
   onImport: () => void;
   onShareMany: () => void;
+  onSpaceSettings: (spaceId: string) => void;
+  onFromBookmarks: () => void;
   collapsed: boolean;
   onToggle: () => void;
 }) {
@@ -173,7 +178,7 @@ export function Sidebar({
                   {pending && <span className="badge" title="Update waiting" />}
                 </button>
               )}
-              {!collapsed && renaming !== space.id && <SpaceMenu spaceId={space.id} isDefault={isDefault} onRename={() => setRenaming(space.id)} />}
+              {!collapsed && renaming !== space.id && <SpaceMenu spaceId={space.id} isDefault={isDefault} onRename={() => setRenaming(space.id)} onSettings={() => onSpaceSettings(space.id)} />}
             </div>
           );
         })}
@@ -182,6 +187,11 @@ export function Sidebar({
       <button className="side-link" title="Create space" onClick={() => s.addSpace('New space')}>
         <Icon name="plus" /> <span className="label">Create Space</span>
       </button>
+      {canMirrorBookmarks() && (
+        <button className="side-link" title="Add spaces from Chrome bookmarks" onClick={onFromBookmarks}>
+          <Icon name="bookmark" /> <span className="label">From Chrome bookmarks</span>
+        </button>
+      )}
 
       <div className="side-bottom">
         <button className="side-link" title="Import shared file" onClick={onImport}>
@@ -202,8 +212,8 @@ export function Sidebar({
   );
 }
 
-/** ⋯ next to a space: make it the default space (the one new tabs open on). */
-function SpaceMenu({ spaceId, isDefault, onRename }: { spaceId: string; isDefault: boolean; onRename: () => void }) {
+/** ⋯ next to a space: rename, space settings, make it the default space (the one new tabs open on). */
+function SpaceMenu({ spaceId, isDefault, onRename, onSettings }: { spaceId: string; isDefault: boolean; onRename: () => void; onSettings: () => void }) {
   const s = useStore();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -229,6 +239,9 @@ function SpaceMenu({ spaceId, isDefault, onRename }: { spaceId: string; isDefaul
         <div className="cal-menu space-menu">
           <button onClick={() => (setOpen(false), onRename())}>
             <Icon name="edit" size={14} /> Rename
+          </button>
+          <button onClick={() => (setOpen(false), onSettings())}>
+            <Icon name="settings" size={14} /> Space settings
           </button>
           {isDefault ? (
             <p className="muted small">

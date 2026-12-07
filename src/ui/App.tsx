@@ -10,6 +10,7 @@ import { RemotesDialog } from './dialogs/RemotesDialog';
 import { ShareDialog } from './dialogs/ShareDialog';
 import { ImportDialog } from './dialogs/ImportDialog';
 import { CopyCollectionsDialog } from './dialogs/CopyCollectionsDialog';
+import { BookmarksImportDialog } from './dialogs/BookmarksImportDialog';
 
 // Calendar code (incl. the iCal reader) loads only when the Calendar page is opened.
 const CalendarPage = lazy(() => import('./calendar/CalendarPage').then((m) => ({ default: m.CalendarPage })));
@@ -21,6 +22,7 @@ type Dialog =
   | { type: 'remotes'; editId?: string; tokenOnly?: boolean }
   | { type: 'share'; ids: string[] }
   | { type: 'import' }
+  | { type: 'fromBookmarks' }
   | { type: 'copyCols'; spaceId: string; colIds: string[] }
   | null;
 
@@ -78,6 +80,8 @@ export function App() {
         onRemotes={() => setDialog({ type: 'remotes' })}
         onImport={() => setDialog({ type: 'import' })}
         onShareMany={() => setDialog({ type: 'share', ids: space ? [space.id] : [] })}
+        onSpaceSettings={(spaceId) => setDialog({ type: 'settings', spaceId })}
+        onFromBookmarks={() => setDialog({ type: 'fromBookmarks' })}
         collapsed={leftCollapsed}
         onToggle={toggleLeft}
       />
@@ -112,6 +116,7 @@ export function App() {
       {dialog?.type === 'remotes' && <RemotesDialog onClose={close} editId={dialog.editId} tokenOnly={dialog.tokenOnly} />}
       {dialog?.type === 'share' && <ShareDialog initial={dialog.ids} onClose={close} />}
       {dialog?.type === 'import' && <ImportDialog onClose={close} />}
+      {dialog?.type === 'fromBookmarks' && <BookmarksImportDialog onClose={close} />}
       {dialog?.type === 'copyCols' && <CopyCollectionsDialog spaceId={dialog.spaceId} initial={dialog.colIds} onClose={close} />}
       {s.toast && <div className="toast">{s.toast}</div>}
     </div>

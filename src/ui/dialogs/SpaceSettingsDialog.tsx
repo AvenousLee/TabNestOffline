@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { BookmarkLink } from '../../bookmarks/mirror';
-import { canMirrorBookmarks, linkSpaceToBookmarks, loadBookmarkLink, requestBookmarkAccess, showBookmarkFolder, unlinkSpaceFromBookmarks } from '../../bookmarks/links';
+import { canMirrorBookmarks, linkSpaceToBookmarks, loadBookmarkLink, showBookmarkFolder, unlinkSpaceFromBookmarks } from '../../bookmarks/links';
+import { AllowBookmarks, countText, useBookmarkFolders } from './BookmarksImportDialog';
 import { followsOthers } from '../../sync/engine';
 import type { ShareSettings, Space, SyncConfig, UpdatePolicy } from '../../types';
 import { defaultSpaceId, useStore } from '../../store/store';
@@ -15,6 +16,8 @@ import { Icon } from '../icons';
 type Mode = 'off' | 'repo' | 'url';
 
 const NEW = '__new__';
+const BM_NONE = '';
+const BM_NEW = '__tabnest__';
 
 /** Groups of settings, one tab each. */
 export type SpaceSettingsTab = 'general' | 'sync' | 'sharing';
@@ -54,20 +57,18 @@ export function SpaceSettingsDialog({ space, initialTab = 'general', onClose }: 
   const chosenDefault = s.prefs.startSpaceId === space.id;
   const [isDefault, setIsDefault] = useState(wasDefault);
   // Shown as a Chrome bookmark folder (device-only setting, kept by the background worker).
+  // bmChoice: BM_NONE, BM_NEW (a new folder in "TabNest") or the id of one of the user's folders.
   const [bmLink, setBmLink] = useState<BookmarkLink | undefined>();
-  const [inBookmarks, setInBookmarks] = useState(false);
+  const [bmChoice, setBmChoice] = useState(BM_NONE);
+  const bmWas = bmLink ? bmLink.folderId || BM_NEW : BM_NONE;
+  const bm = useBookmarkFolders(space.id);
   useEffect(() => {
     if (!canMirrorBookmarks()) return;
     void loadBookmarkLink(space.id).then((l) => {
       setBmLink(l);
-      setInBookmarks(!!l);
+      setBmChoice(l ? l.folderId || BM_NEW : BM_NONE);
     });
   }, [space.id]);
-  const toggleBookmarks = (on: boolean) => {
-    if (!on) return setInBookmarks(false);
-    // Straight from the click: Chrome asks once for access to the bookmarks.
-    void requestBookmarkAccess().then(setInBookmarks);
-  };
 
   const sameTarget = (a: SyncConfig['target'] | undefined, b: SyncConfig['target']) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -88,12 +89,16 @@ export function SpaceSettingsDialog({ space, initialTab = 'general', onClose }: 
     if (newName !== space.name || color !== space.color) s.updateSpaceMeta(space.id, { name: newName, color });
     s.updateSpaceSettings(space.id, { sync, share });
     if (isDefault !== wasDefault) s.savePrefs({ ...useStore.getState().prefs, startSpaceId: isDefault ? space.id : undefined });
-    if (inBookmarks && !bmLink) void linkSpaceToBookmarks(space.id);
-    if (!inBookmarks && bmLink) {
-      const removeFolder = confirm(
-        `Stop showing “${newName}” in Chrome bookmarks.\n\nAlso delete its bookmark folder?\nOK = delete the folder · Cancel = keep the bookmarks (no longer linked)`,
-      );
-      void unlinkSpaceFromBookmarks(space.id, removeFolder);
+    if (bmChoice !== bmWas) {
+      // Only a folder TabNest made may be deleted; the user's own folders are always kept.
+      const removeFolder =
+        !!bmLink?.made &&
+        confirm(`“${newName}” will no longer be linked to its folder in Chrome bookmarks.\n\nAlso delete that folder?\nOK = delete the folder · Cancel = keep the bookmarks`);
+      void (async () => {
+        if (bmLink) await unlinkSpaceFromBookmarks(space.id, removeFolder);
+        if (bmChoice === BM_NEW) await linkSpaceToBookmarks(space.id);
+        else if (bmChoice !== BM_NONE) await linkSpaceToBookmarks(space.id, bmChoice);
+      })();
     }
     onClose();
     if (sync) void s.syncNow(space.id, true);
@@ -167,17 +172,29 @@ export function SpaceSettingsDialog({ space, initialTab = 'general', onClose }: 
                   ? 'Available in the installed TabNest extension.'
                   : followsOthers(space)
                     ? 'This space follows someone else, so the folder only mirrors it: changes made in Chrome are replaced.'
-                    : 'The space becomes a folder in “TabNest” on the bookmarks bar, each collection a folder inside it. Edits on either side show up on the other.'
+                    : 'Link the space to a bookmark folder, e.g. Bookmarks bar: its folders become collections, and bookmarks not in a folder go into “Loose bookmarks”. Changes on either side show up on the other.'
               }
             >
-              <label className="check" style={{ margin: 0 }}>
-                <input type="checkbox" checked={inBookmarks} disabled={!canMirrorBookmarks()} onChange={(e) => toggleBookmarks(e.target.checked)} />
-                <Icon name="bookmark" size={14} /> Show this space in Chrome bookmarks
-              </label>
-              {bmLink?.folderId && inBookmarks && (
-                <button type="button" className="link-btn" onClick={() => showBookmarkFolder(bmLink.folderId)}>
-                  Open the folder in Chrome bookmarks
-                </button>
+              {canMirrorBookmarks() && bm.access === false ? (
+                <AllowBookmarks onAllow={bm.ask} />
+              ) : (
+                <div className="bm-link">
+                  <select value={bmChoice} disabled={!canMirrorBookmarks() || (bm.access && !bm.folders)} onChange={(e) => setBmChoice(e.target.value)}>
+                    <option value={BM_NONE}>Not linked to Chrome bookmarks</option>
+                    <option value={BM_NEW}>A new folder in “TabNest” on the bookmarks bar</option>
+                    {bm.folders?.map((f) => (
+                      <option key={f.id} value={f.id} disabled={!!f.taken}>
+                        {'   '.repeat(f.depth)}
+                        {f.title} ({f.taken ?? countText(f)})
+                      </option>
+                    ))}
+                  </select>
+                  {bmLink?.folderId && bmChoice === bmWas && (
+                    <button type="button" className="link-btn" onClick={() => showBookmarkFolder(bmLink.folderId)}>
+                      <Icon name="bookmark" size={12} /> Open the folder in Chrome bookmarks
+                    </button>
+                  )}
+                </div>
               )}
             </Field>
 

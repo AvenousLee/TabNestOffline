@@ -9,7 +9,7 @@
 import type { Space } from '../types';
 import { loadKey, loadSpace, removeKeys, saveKey, saveSpace } from '../storage/storage';
 import { followsOthers } from '../sync/engine';
-import { ensureRoot, linkKey, pull, push, ROOT_KEY, shapeOf, startLink, type BookmarkApi, type BookmarkLink } from './mirror';
+import { ensureRoot, linkKey, pairFolder, pull, push, ROOT_KEY, shapeOf, startLink, type BookmarkApi, type BookmarkLink } from './mirror';
 
 const DELAY_MS = 400;
 const api = () => chrome.bookmarks as unknown as BookmarkApi;
@@ -43,18 +43,28 @@ async function reconcile(spaceId: string, fromChrome: boolean): Promise<void> {
   let link = saved;
   const readOnly = followsOthers(space); // follows someone else: their copy wins, so bookmarks only mirror it
 
+  const others = Object.entries(await allLinks())
+    .filter(([id]) => id !== spaceId)
+    .map(([, l]) => l.folderId);
+  const rootId = await loadKey<string>(ROOT_KEY);
   if (!link.folderId) {
-    const root = await ensureRoot(api(), await loadKey<string>(ROOT_KEY));
+    // A new folder in "TabNest" (or one with the same name, made on another PC).
+    const root = await ensureRoot(api(), rootId);
     await saveKey(ROOT_KEY, root);
-    const taken = new Set(Object.values(await allLinks()).map((l) => l.folderId));
-    link = await startLink(api(), space, root, taken);
+    link = await startLink(api(), space, root, new Set(others));
     fromChrome = true; // take in what was already in a reused folder
+  } else if (link.hash === undefined) {
+    // Just linked to one of the user's own folders: pair up what matches, then take in the rest.
+    link = { ...(await pairFolder(api(), space, link.folderId)), ...(link.made ? { made: true } : {}) };
+    fromChrome = true;
   }
+  // Folders inside the space's folder that aren't its collections.
+  const skip = new Set([...others, ...(rootId ? [rootId] : [])]);
 
   // Pull only when TabNest has nothing new for the bookmarks; otherwise TabNest's edit wins.
   const tabnestChanged = link.hash !== undefined && link.hash !== shapeOf(space);
   if (fromChrome && !readOnly && !tabnestChanged) {
-    const res = await pull(api(), space, link);
+    const res = await pull(api(), space, link, skip);
     if (res.gone) return unlink(spaceId);
     link = res.link;
     if (res.changed) {
@@ -119,7 +129,8 @@ export function startBookmarkMirror() {
     if (area !== 'local') return;
     for (const key of Object.keys(changes)) {
       if (key.startsWith('space:')) spaceChanged(key.slice('space:'.length));
-      else if (key.startsWith('bmlink:') && changes[key].newValue && !(changes[key].newValue as BookmarkLink).folderId) spaceChanged(key.slice('bmlink:'.length));
+      // A new link (no hash yet): set it up.
+      else if (key.startsWith('bmlink:') && changes[key].newValue && (changes[key].newValue as BookmarkLink).hash === undefined) spaceChanged(key.slice('bmlink:'.length));
     }
   });
 }

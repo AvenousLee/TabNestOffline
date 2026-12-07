@@ -520,3 +520,8 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-
 .recovery-icons button { width: 42px; height: 42px; padding: 0; font-size: 22px; line-height: 1; border-radius: 10px; border: 2px solid var(--line); background: var(--card); cursor: pointer; }
 .recovery-icons button:hover { border-color: var(--muted); }
 .recovery-icons button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, var(--card)); }
+.bm-allow { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 8px 0; }
+.bm-folders .cal-choose-row { display: flex; align-items: center; gap: 8px; }
+.cal-choose-row.off { opacity: 0.5; }
+.bm-link { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.bm-link select { width: 100%; }
