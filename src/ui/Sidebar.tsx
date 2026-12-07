@@ -4,14 +4,13 @@ import { acceptsDrop, draggingKind, endDrag, readDrop, reorderIndex, startDrag }
 import { Icon } from './icons';
 import { InlineEdit } from './InlineEdit';
 import { followsOthers } from '../sync/engine';
-import { canMirrorBookmarks } from '../bookmarks/links';
+import { useBookmarkTops, useLinkAllBookmarks } from './bookmarkLinks';
 
 export function Sidebar({
   onRemotes,
   onImport,
   onShareMany,
   onSpaceSettings,
-  onFromBookmarks,
   collapsed,
   onToggle,
 }: {
@@ -19,12 +18,14 @@ export function Sidebar({
   onImport: () => void;
   onShareMany: () => void;
   onSpaceSettings: (spaceId: string) => void;
-  onFromBookmarks: () => void;
   collapsed: boolean;
   onToggle: () => void;
 }) {
   const s = useStore();
   const searchRef = useRef<HTMLInputElement>(null);
+  // One click shows Chrome's bookmarks as spaces; the button goes away once they are.
+  const bmTops = useBookmarkTops();
+  const linkAll = useLinkAllBookmarks();
   /** Space under the pointer while dragging: a line above/below it for a space, an outline for a card or tab. */
   const [over, setOver] = useState<{ id: string; at: 'before' | 'after' | 'into' } | null>(null);
 
@@ -187,9 +188,9 @@ export function Sidebar({
       <button className="side-link" title="Create space" onClick={() => s.addSpace('New space')}>
         <Icon name="plus" /> <span className="label">Create Space</span>
       </button>
-      {canMirrorBookmarks() && (
-        <button className="side-link" title="Add spaces from Chrome bookmarks" onClick={onFromBookmarks}>
-          <Icon name="bookmark" /> <span className="label">From Chrome bookmarks</span>
+      {bmTops && (!bmTops.access || bmTops.todo.length > 0) && (
+        <button className="side-link" title="Show your Chrome bookmarks in TabNest (Bookmarks bar, Other bookmarks)" onClick={linkAll}>
+          <Icon name="bookmark" /> <span className="label">Add Chrome bookmarks</span>
         </button>
       )}
 

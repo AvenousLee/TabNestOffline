@@ -81,7 +81,6 @@ export function App() {
         onImport={() => setDialog({ type: 'import' })}
         onShareMany={() => setDialog({ type: 'share', ids: space ? [space.id] : [] })}
         onSpaceSettings={(spaceId) => setDialog({ type: 'settings', spaceId })}
-        onFromBookmarks={() => setDialog({ type: 'fromBookmarks' })}
         collapsed={leftCollapsed}
         onToggle={toggleLeft}
       />
@@ -92,7 +91,7 @@ export function App() {
           </Suspense>
         ) : s.page === 'settings' && !s.query.trim() ? (
           <Suspense fallback={<main className="space-view"><p className="empty">Loading settings…</p></main>}>
-            <SettingsPage onRemotes={() => setDialog({ type: 'remotes' })} />
+            <SettingsPage onRemotes={() => setDialog({ type: 'remotes' })} onPickBookmarks={() => setDialog({ type: 'fromBookmarks' })} />
           </Suspense>
         ) : space ? (
           <SpaceView

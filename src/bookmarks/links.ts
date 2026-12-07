@@ -44,6 +44,8 @@ export interface FolderChoice {
   path: string;
   folders: number;
   bookmarks: number;
+  /** The space already linked to this folder. */
+  spaceId?: string;
   /** Why it can't be chosen (already a space, or inside / around one). */
   taken?: string;
 }
@@ -69,7 +71,10 @@ export async function listBookmarkFolders(exceptSpaceId?: string): Promise<Folde
     const kids = n.children ?? [];
     const here = spaces.get(n.id);
     const item: FolderChoice = { id: n.id, title: n.title || 'Untitled', depth, path, folders: kids.filter((c) => !c.url).length, bookmarks: kids.filter((c) => c.url).length };
-    if (here) item.taken = `Already the space “${names.get(here)}”`;
+    if (here) {
+      item.taken = `Already the space “${names.get(here)}”`;
+      item.spaceId = here;
+    }
     else if (n.id === rootId) item.taken = 'Holds the spaces TabNest shows in bookmarks';
     else if (above) item.taken = `Inside the space “${above}”`;
     out.push(item);

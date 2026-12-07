@@ -14,6 +14,8 @@ import { Field } from './Modal';
 import { MasterPasswordDialog, type MasterMode } from './MasterPasswordDialog';
 import { AUTO_HIDE_CHOICES, autoHideMinutes, autoHideOnLeave } from './autoHide';
 import { Icon } from './icons';
+import { unlinkAllBookmarks, useBookmarkTops, useLinkAllBookmarks } from './bookmarkLinks';
+import { canMirrorBookmarks } from '../bookmarks/links';
 
 const ALL_SITES = ['https://*/*', 'http://*/*'];
 const isEmail = (s: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s);
@@ -36,7 +38,7 @@ export function settingsTab(tab: Tab): void {
 }
 
 /** One place for your profile, general options, calendar, Git, backup, and who made TabNest, in tabs. */
-export function SettingsPage({ onRemotes }: { onRemotes: () => void }) {
+export function SettingsPage({ onRemotes, onPickBookmarks }: { onRemotes: () => void; onPickBookmarks: () => void }) {
   const [tab, setTab] = useState<Tab>(lastTab);
   const pick = (t: Tab) => {
     lastTab = t;
@@ -62,6 +64,7 @@ export function SettingsPage({ onRemotes }: { onRemotes: () => void }) {
           <>
             <ProfileSection />
             <GeneralSection />
+            <BookmarksSection onPick={onPickBookmarks} />
             <MasterPasswordSection />
           </>
         )}
@@ -556,5 +559,41 @@ function UpdatesBox() {
         (Backup &amp; restore).
       </p>
     </div>
+  );
+}
+
+/** Chrome bookmarks as spaces: one switch for all of them, or pick folders. */
+function BookmarksSection({ onPick }: { onPick: () => void }) {
+  const tops = useBookmarkTops();
+  const linkAll = useLinkAllBookmarks(false);
+  const on = !!tops?.access && tops.linked.length > 0 && tops.todo.length === 0;
+  const toggle = (want: boolean) => {
+    if (want) return linkAll();
+    if (tops && confirm(`Stop keeping ${tops.linked.map((f) => `“${f.title}”`).join(' and ')} the same as Chrome's bookmarks?\n\nThe spaces and your bookmarks both stay; they just no longer change together.`))
+      void unlinkAllBookmarks(tops);
+  };
+  return (
+    <Section title="Chrome bookmarks" hint="Bookmarks bar and Other bookmarks become spaces: their folders are collections, bookmarks not in a folder go into “Loose bookmarks”. Organise either side and the other follows.">
+      {!canMirrorBookmarks() ? (
+        <p className="muted small">Available in the installed TabNest extension.</p>
+      ) : (
+        <>
+          <label className="check switch-line">
+            <input type="checkbox" role="switch" checked={on} disabled={!tops} onChange={(e) => toggle(e.target.checked)} />
+            <b>Show my Chrome bookmarks in TabNest</b>
+            <span className="muted small">
+              {!tops?.access
+                ? 'Chrome asks once for access to your bookmarks.'
+                : tops.linked.length
+                  ? `Linked: ${tops.linked.map((f) => f.title).join(', ')}${tops.todo.length ? ` · not yet: ${tops.todo.map((f) => f.title).join(', ')}` : ''}`
+                  : 'Not linked yet.'}
+            </span>
+          </label>
+          <button type="button" className="link-btn" onClick={onPick}>
+            Choose other folders to show as spaces…
+          </button>
+        </>
+      )}
+    </Section>
   );
 }

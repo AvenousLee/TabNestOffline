@@ -147,8 +147,9 @@ when others import or re-share it (they show up as "Shared by"), so anyone holdi
 
 ## Spaces in Chrome bookmarks
 
-1. **Use the bookmarks you already have:** sidebar → **From Chrome bookmarks** → **Allow access to bookmarks** (asked once) →
-   tick e.g. **Bookmarks bar** → **Add**. The space shows each folder as a collection, and bookmarks not in a folder as **Loose bookmarks**.
+1. **Use the bookmarks you already have:** click **Add Chrome bookmarks** in the sidebar → **Allow** (Chrome asks once). That is all:
+   **Bookmarks bar** and **Other bookmarks** become spaces, each folder a collection, bookmarks not in a folder **Loose bookmarks**.
+   The same switch is in **Settings → General → Chrome bookmarks**, with *Choose other folders to show as spaces…* for any other folder.
 2. **Or link a space you have:** space ⋯ → **Space settings → General → Chrome bookmarks** → pick a folder (or *A new folder in “TabNest”*) → **Save**.
 3. Organise either side: move, rename, add or delete in TabNest and Chrome's bookmarks change; edits in Chrome show up in TabNest.
 4. To stop: choose **Not linked to Chrome bookmarks** and Save. Your bookmarks stay (TabNest only offers to delete a folder it made).

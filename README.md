@@ -221,8 +221,10 @@ A space can be linked to a Chrome bookmark folder and kept the same both ways:
 <folder> / <link>                = a card in "Loose bookmarks"
 ```
 
-- **Sidebar → From Chrome bookmarks**: tick folders (e.g. *Bookmarks bar*); each becomes a space filled with what's already there.
-  Nothing in Chrome moves just by reading it.
+- **One click:** sidebar → **Add Chrome bookmarks** (or *Settings → General →* **Show my Chrome bookmarks in TabNest**) makes a space
+  for *Bookmarks bar* and *Other bookmarks*, filled with what is already there. Nothing in Chrome moves just by reading it.
+  The button goes away once they are linked; switching off keeps the spaces and the bookmarks, and switching on again reuses those spaces.
+- *Settings → Choose other folders to show as spaces…* turns any other folder into a space.
 - **Space settings → General → Chrome bookmarks**: link an existing space to a folder, to a new folder in **TabNest** on the
   bookmarks bar, or unlink it. Linking a space that already has collections pairs folders by name and bookmarks by link.
 - Organise in TabNest (rename, add, move, delete, reorder) and the bookmarks change too; edit in Chrome and the space follows,
