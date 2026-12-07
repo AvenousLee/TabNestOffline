@@ -147,12 +147,13 @@ when others import or re-share it (they show up as "Shared by"), so anyone holdi
 
 ## Spaces in Chrome bookmarks
 
-1. **Use the bookmarks you already have:** click **Add Chrome bookmarks** in the sidebar → **Allow** (Chrome asks once). That is all:
-   **Bookmarks bar** and **Other bookmarks** become spaces, each folder a collection, bookmarks not in a folder **Loose bookmarks**.
-   The same switch is in **Settings → General → Chrome bookmarks**, with *Choose other folders to show as spaces…* for any other folder.
-2. **Or link a space you have:** space ⋯ → **Space settings → General → Chrome bookmarks** → pick a folder (or *A new folder in “TabNest”*) → **Save**.
-3. Organise either side: move, rename, add or delete in TabNest and Chrome's bookmarks change; edits in Chrome show up in TabNest.
-4. To stop: choose **Not linked to Chrome bookmarks** and Save. Your bookmarks stay (TabNest only offers to delete a folder it made).
+1. **All your bookmarks in one space:** click **Add Chrome bookmarks** in the sidebar → **Allow** (Chrome asks once). That is all:
+   the space **Chrome bookmarks** shows each Chrome folder as a collection (folders inside folders too; bookmarks right on the bar
+   are in **Bookmarks bar**). The same switch is in **Settings → General → Chrome bookmarks**.
+2. Organise either side: move cards, rename, reorder, add or delete collections in TabNest and Chrome's bookmarks change;
+   edits in Chrome show up in TabNest. Deleting a collection deletes that folder and its bookmarks.
+3. **Or one folder as its own space:** space ⋯ → **Space settings → General → Chrome bookmarks** → pick a folder → **Save**.
+4. To stop: switch it off in Settings (or choose **Not linked** in Space settings). The space and your bookmarks both stay.
 
 ## 5. Move TabNest to another device (backup & restore)
 

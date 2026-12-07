@@ -1,0 +1,127 @@
+import { describe, expect, it } from 'vitest';
+import type { Space } from '../types';
+import { pairAll, pullAll, pushAll } from './mirrorAll';
+import { fakeBookmarks } from './fakeBookmarks';
+
+/** Bookmarks like most people's: loose ones on the bar, folders, a folder inside a folder, Other bookmarks. */
+async function setup() {
+  const fb = fakeBookmarks();
+  const { api } = fb;
+  const c = (parentId: string, title: string, url?: string) => api.create({ parentId, title, url });
+  await c('1', 'Google', 'https://google.com/');
+  const game = await c('1', 'Game');
+  await c(game.id, 'Steam', 'https://store.steampowered.com/');
+  const old = await c(game.id, 'Old games');
+  await c(old.id, 'Retro', 'https://retro.example/');
+  await c('1', 'Wikipedia', 'https://wikipedia.org/');
+  const novels = await c('2', 'To read novel');
+  await c(novels.id, 'Book 1', 'https://books.example/1');
+  await c(novels.id, 'Book 2', 'https://books.example/2');
+  await c('2', 'Shutterstock', 'https://shutterstock.com/');
+  const empty: Space = { id: 'all', name: 'Chrome bookmarks', color: '#000', updatedAt: '2026-01-01T00:00:00.000Z', share: { mode: 'snapshot' }, collections: [] };
+  const res = await pullAll(api, empty, await pairAll(api, empty));
+  return { ...fb, sp: res.space, link: res.link, ids: { game: game.id, old: old.id, novels: novels.id } };
+}
+const names = (sp: Space) => sp.collections.map((c) => [c.name, c.cards.map((k) => k.title)]);
+
+describe('all bookmarks in one space', () => {
+  it('makes every folder a collection, in Chrome order', async () => {
+    const { sp } = await setup();
+    expect(names(sp)).toEqual([
+      ['Bookmarks bar', ['Google', 'Wikipedia']],
+      ['Game', ['Steam']],
+      ['Old games', ['Retro']],
+      ['Other bookmarks', ['Shutterstock']],
+      ['To read novel', ['Book 1', 'Book 2']],
+    ]);
+  });
+
+  it('changes nothing in Chrome by reading it, and pull after push is a no-op', async () => {
+    const { api, sp, link, dump } = await setup();
+    const before = JSON.stringify(dump('0'));
+    const res = await pushAll(api, sp, link);
+    expect(JSON.stringify(dump('0'))).toBe(before);
+    expect((await pullAll(api, sp, res.link)).changed).toBe(false);
+  });
+
+  it('organising in TabNest changes Chrome: move a card, reorder, rename, new collection', async () => {
+    const { api, sp, link, dump } = await setup();
+    const [bar, game, old, other, novels] = sp.collections;
+    const edited: Space = {
+      ...sp,
+      collections: [
+        { ...bar, cards: [bar.cards[1]] }, // Google moves to the novels
+        old, // Old games before Game: but they aren't side by side in Chrome, so nothing to reorder
+        game,
+        other,
+        { ...novels, name: 'Novels', cards: [novels.cards[1], bar.cards[0], novels.cards[0]] },
+        { id: 'n', name: 'Work', cards: [{ id: 'w', title: 'Jira', url: 'https://jira.example/' }] },
+      ],
+    };
+    const res = await pushAll(api, edited, link);
+    expect(dump('0')).toEqual({
+      '': [
+        { 'Bookmarks bar': [{ Game: ['Steam <https://store.steampowered.com/>', { 'Old games': ['Retro <https://retro.example/>'] }] }, 'Wikipedia <https://wikipedia.org/>'] },
+        {
+          'Other bookmarks': [
+            { Novels: ['Book 2 <https://books.example/2>', 'Google <https://google.com/>', 'Book 1 <https://books.example/1>'] },
+            'Shutterstock <https://shutterstock.com/>',
+            { Work: ['Jira <https://jira.example/>'] },
+          ],
+        },
+      ],
+    });
+    // And reading it back gives the same space.
+    expect((await pullAll(api, edited, res.link)).changed).toBe(false);
+  });
+
+  it('reorders side-by-side folders', async () => {
+    const { api, sp, link } = await setup();
+    const novels2 = await api.create({ parentId: '2', index: 0, title: 'Comics' });
+    const res = await pullAll(api, sp, link);
+    expect(res.space.collections.map((c) => c.name)).toEqual(['Bookmarks bar', 'Game', 'Old games', 'Other bookmarks', 'Comics', 'To read novel']);
+    const [a, b, c, d, comics, novels] = res.space.collections;
+    await pushAll(api, { ...res.space, collections: [a, b, c, d, novels, comics] }, res.link);
+    expect((await api.getChildren('2')).map((n) => n.title)).toEqual(['To read novel', 'Comics', 'Shutterstock']);
+    expect((await api.get(novels2.id))[0].title).toBe('Comics');
+  });
+
+  it('takes in edits made in Chrome', async () => {
+    const { api, sp, link, ids } = await setup();
+    await api.update(ids.game, { title: 'Games' });
+    await api.move(ids.old, { parentId: '2' }); // Old games moved to Other bookmarks
+    await api.create({ parentId: '1', title: 'YouTube', url: 'https://youtube.com/' });
+    const res = await pullAll(api, sp, link);
+    expect(names(res.space)).toEqual([
+      ['Bookmarks bar', ['Google', 'Wikipedia', 'YouTube']],
+      ['Games', ['Steam']],
+      ['Other bookmarks', ['Shutterstock']],
+      ['To read novel', ['Book 1', 'Book 2']],
+      ['Old games', ['Retro']], // moved: now after To read novel, as in Chrome
+    ]);
+    expect(res.space.collections[4].id).toBe(sp.collections[2].id);
+    expect((await pushAll(api, res.space, res.link)).link.cards).toEqual(res.link.cards);
+  });
+
+  it('deleting a collection deletes its folder but keeps the folders inside it', async () => {
+    const { api, sp, link, dump } = await setup();
+    await pushAll(api, { ...sp, collections: sp.collections.filter((c) => c.name !== 'Game') }, link);
+    expect((dump('1') as Record<string, unknown[]>)['Bookmarks bar']).toEqual(['Google <https://google.com/>', { 'Old games': ['Retro <https://retro.example/>'] }, 'Wikipedia <https://wikipedia.org/>']);
+  });
+
+  it('leaves out folders of other spaces', async () => {
+    const { api, sp, link, ids } = await setup();
+    const res = await pullAll(api, sp, link, new Set([ids.game]));
+    expect(res.space.collections.map((c) => c.name)).toEqual(['Bookmarks bar', 'Other bookmarks', 'To read novel']);
+  });
+
+  it('pairs an existing space instead of doubling it', async () => {
+    const { api, sp, nodes } = await setup();
+    const again = await pairAll(api, sp);
+    const before = nodes.size;
+    const res = await pullAll(api, sp, again);
+    await pushAll(api, res.space, res.link);
+    expect(nodes.size).toBe(before);
+    expect(res.space.collections.length).toBe(sp.collections.length);
+  });
+});

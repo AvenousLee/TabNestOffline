@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { BookmarkLink } from '../../bookmarks/mirror';
-import { canMirrorBookmarks, linkSpaceToBookmarks, loadBookmarkLink, showBookmarkFolder, unlinkSpaceFromBookmarks } from '../../bookmarks/links';
+import { canMirrorBookmarks, linkAllToSpace, linkSpaceToBookmarks, loadBookmarkLink, showBookmarkFolder, unlinkSpaceFromBookmarks } from '../../bookmarks/links';
+import { ALL_FOLDER } from '../../bookmarks/mirrorAll';
 import { AllowBookmarks, countText, useBookmarkFolders } from './BookmarksImportDialog';
 import { followsOthers } from '../../sync/engine';
 import type { ShareSettings, Space, SyncConfig, UpdatePolicy } from '../../types';
@@ -18,6 +19,8 @@ type Mode = 'off' | 'repo' | 'url';
 const NEW = '__new__';
 const BM_NONE = '';
 const BM_NEW = '__tabnest__';
+/** All of Chrome's bookmarks in this space, each folder a collection. */
+const BM_ALL = ALL_FOLDER;
 
 /** Groups of settings, one tab each. */
 export type SpaceSettingsTab = 'general' | 'sync' | 'sharing';
@@ -62,6 +65,8 @@ export function SpaceSettingsDialog({ space, initialTab = 'general', onClose }: 
   const [bmChoice, setBmChoice] = useState(BM_NONE);
   const bmWas = bmLink ? bmLink.folderId || BM_NEW : BM_NONE;
   const bm = useBookmarkFolders(space.id);
+  // Another space already holds all bookmarks: then Chrome's top folders show as inside it.
+  const bmAllTaken = !!bm.folders?.some((f) => f.depth === 0 && f.taken?.startsWith('Inside'));
   useEffect(() => {
     if (!canMirrorBookmarks()) return;
     void loadBookmarkLink(space.id).then((l) => {
@@ -97,6 +102,7 @@ export function SpaceSettingsDialog({ space, initialTab = 'general', onClose }: 
       void (async () => {
         if (bmLink) await unlinkSpaceFromBookmarks(space.id, removeFolder);
         if (bmChoice === BM_NEW) await linkSpaceToBookmarks(space.id);
+        else if (bmChoice === BM_ALL) await linkAllToSpace(space.id);
         else if (bmChoice !== BM_NONE) await linkSpaceToBookmarks(space.id, bmChoice);
       })();
     }
@@ -181,6 +187,9 @@ export function SpaceSettingsDialog({ space, initialTab = 'general', onClose }: 
                 <div className="bm-link">
                   <select value={bmChoice} disabled={!canMirrorBookmarks() || (bm.access && !bm.folders)} onChange={(e) => setBmChoice(e.target.value)}>
                     <option value={BM_NONE}>Not linked to Chrome bookmarks</option>
+                    <option value={BM_ALL} disabled={bmAllTaken}>
+                      All Chrome bookmarks, each folder a collection{bmAllTaken ? ' (already in another space)' : ''}
+                    </option>
                     <option value={BM_NEW}>A new folder in “TabNest” on the bookmarks bar</option>
                     {bm.folders?.map((f) => (
                       <option key={f.id} value={f.id} disabled={!!f.taken}>
@@ -190,7 +199,7 @@ export function SpaceSettingsDialog({ space, initialTab = 'general', onClose }: 
                     ))}
                   </select>
                   {bmLink?.folderId && bmChoice === bmWas && (
-                    <button type="button" className="link-btn" onClick={() => showBookmarkFolder(bmLink.folderId)}>
+                    <button type="button" className="link-btn" onClick={() => showBookmarkFolder(bmLink.folderId === BM_ALL ? '1' : bmLink.folderId)}>
                       <Icon name="bookmark" size={12} /> Open the folder in Chrome bookmarks
                     </button>
                   )}

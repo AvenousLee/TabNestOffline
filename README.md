@@ -212,28 +212,27 @@ If Chrome hasn't allowed TabNest to reach a self-hosted server (for example afte
 
 ## Spaces in Chrome bookmarks
 
-A space can be linked to a Chrome bookmark folder and kept the same both ways:
+**All bookmarks in one space (one click).** Sidebar → **Add Chrome bookmarks** (or *Settings → General →* **Show my Chrome
+bookmarks in TabNest**) asks for access once and makes the space **Chrome bookmarks**:
 
 ```
-<folder>                         = the space      (e.g. Bookmarks bar, Other bookmarks, or any folder)
-<folder> / <sub folder>          = a collection
-<folder> / <sub folder> / <link> = a card
-<folder> / <link>                = a card in "Loose bookmarks"
+Bookmarks bar                     -> collection "Bookmarks bar" (bookmarks right on the bar)
+Bookmarks bar / Game              -> collection "Game"
+Bookmarks bar / Game / Old games  -> collection "Old games" (folders inside folders too)
+Other bookmarks / To read         -> collection "To read"
 ```
 
-- **One click:** sidebar → **Add Chrome bookmarks** (or *Settings → General →* **Show my Chrome bookmarks in TabNest**) makes a space
-  for *Bookmarks bar* and *Other bookmarks*, filled with what is already there. Nothing in Chrome moves just by reading it.
-  The button goes away once they are linked; switching off keeps the spaces and the bookmarks, and switching on again reuses those spaces.
-- *Settings → Choose other folders to show as spaces…* turns any other folder into a space.
-- **Space settings → General → Chrome bookmarks**: link an existing space to a folder, to a new folder in **TabNest** on the
-  bookmarks bar, or unlink it. Linking a space that already has collections pairs folders by name and bookmarks by link.
-- Organise in TabNest (rename, add, move, delete, reorder) and the bookmarks change too; edit in Chrome and the space follows,
-  even with no TabNest tab open (the background worker does it). Where folders and loose bookmarks are mixed on the bar, they keep their spots.
-- Chrome asks once for access to your bookmarks.
-- Note cards (no link) and card descriptions, pictures and locks stay in TabNest only. Folders deeper than a collection stay in Chrome only.
-  Chrome's own folders (Bookmarks bar, Other bookmarks) keep their names when the space is renamed.
-- Deleting the folder in Chrome or the space in TabNest ends the link; the other side stays. Unlinking only offers to delete
-  a folder TabNest made — your own folders are always kept.
+- Organise in TabNest (move cards, rename, reorder, add or delete collections) and Chrome's bookmarks change; edit in Chrome and the
+  space follows, even with no TabNest tab open. Reading your bookmarks moves nothing.
+- Folders that sit side by side in Chrome keep TabNest's order among them. A new collection becomes a folder in *Other bookmarks*.
+  Deleting a collection deletes its folder (and its bookmarks); folders inside it move up a level.
+- Switching it off keeps the space and the bookmarks; switching on again reuses the same space.
+
+**Or one folder per space.** *Space settings → General → Chrome bookmarks* links a space to one folder (its sub folders become
+collections, bookmarks not in a sub folder go into **Loose bookmarks**), or to a new folder in **TabNest** on the bookmarks bar.
+
+- Chrome asks once for access to your bookmarks. Note cards (no link) and card descriptions, pictures and locks stay in TabNest only.
+- Chrome's own folders (Bookmarks bar, Other bookmarks) are never renamed or deleted. Deleting the space in TabNest keeps the bookmarks.
 - It's a per-device setting, not synced or backed up. A space that follows someone else is only mirrored one way (their copy wins).
 
 ## Backup & restore
@@ -315,7 +314,7 @@ The link can include `{version}` and `{browser}`: TabNest fills them in. With Go
 | `src/about.ts` | Credits shown in *Settings → About TabNest* |
 | `src/browser/tabs.ts` | All Chrome tab/permission calls. Port this one file to support Edge or Firefox |
 | `src/storage/storage.ts` | chrome.storage (or localStorage in dev), one key per space |
-| `src/bookmarks/` | Space ↔ Chrome bookmark folder mirror (`mirror.ts`, tested), its background runner, folder list and link/unlink |
+| `src/bookmarks/` | Chrome bookmarks ↔ spaces: one folder per space (`mirror.ts`) or all bookmarks in one space (`mirrorAll.ts`), both tested; background runner, folder list, link/unlink |
 | `src/background.ts` | Service worker: 15-minute update checks, toolbar badge, bookmark mirror |
 | `src/ui/` | React UI (`SettingsPage`, `calendar/`, `dialogs/`, …) |
 

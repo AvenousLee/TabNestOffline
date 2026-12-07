@@ -44,6 +44,10 @@ export interface BookmarkLink {
   cards: Record<string, string>;
   /** The collection holding the bookmarks that sit straight in the space's folder (not in a sub folder). */
   loose?: string;
+  /** "all": the space holds every bookmark, each Chrome folder a collection (mirrorAll.ts); folderId is then '0'. */
+  mode?: 'all';
+  /** "all" mode: folder id -> the folder it was in at the last push/pull (a folder moved in Chrome is placed anew). */
+  parents?: Record<string, string>;
   /** TabNest made the folder (so it may offer to delete it); false for the user's own folders. */
   made?: boolean;
   /** Shape of the space at the last push/pull: tells whether TabNest has changes not yet in bookmarks.

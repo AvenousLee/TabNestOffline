@@ -9,7 +9,8 @@
 import type { Space } from '../types';
 import { loadKey, loadSpace, removeKeys, saveKey, saveSpace } from '../storage/storage';
 import { followsOthers } from '../sync/engine';
-import { ensureRoot, linkKey, pairFolder, pull, push, ROOT_KEY, shapeOf, startLink, type BookmarkApi, type BookmarkLink } from './mirror';
+import { pairAll, pullAll, pushAll } from './mirrorAll';
+import { ensureRoot, linkKey, pairFolder, pull, push, ROOT_KEY, shapeOf, startLink, type BookmarkApi, type BookmarkLink, type PullResult } from './mirror';
 
 const DELAY_MS = 400;
 const api = () => chrome.bookmarks as unknown as BookmarkApi;
@@ -47,7 +48,12 @@ async function reconcile(spaceId: string, fromChrome: boolean): Promise<void> {
     .filter(([id]) => id !== spaceId)
     .map(([, l]) => l.folderId);
   const rootId = await loadKey<string>(ROOT_KEY);
-  if (!link.folderId) {
+  const all = link.mode === 'all';
+  if (all && link.hash === undefined) {
+    // Just turned on "all bookmarks": pair up what matches (e.g. the same space linked before), then take in the rest.
+    link = await pairAll(api(), space, new Set([...others, ...(rootId ? [rootId] : [])]));
+    fromChrome = true;
+  } else if (!link.folderId) {
     // A new folder in "TabNest" (or one with the same name, made on another PC).
     const root = await ensureRoot(api(), rootId);
     await saveKey(ROOT_KEY, root);
@@ -58,13 +64,13 @@ async function reconcile(spaceId: string, fromChrome: boolean): Promise<void> {
     link = { ...(await pairFolder(api(), space, link.folderId)), ...(link.made ? { made: true } : {}) };
     fromChrome = true;
   }
-  // Folders inside the space's folder that aren't its collections.
+  // Folders that belong elsewhere: the "TabNest" folder and other linked spaces.
   const skip = new Set([...others, ...(rootId ? [rootId] : [])]);
 
   // Pull only when TabNest has nothing new for the bookmarks; otherwise TabNest's edit wins.
   const tabnestChanged = link.hash !== undefined && link.hash !== shapeOf(space);
   if (fromChrome && !readOnly && !tabnestChanged) {
-    const res = await pull(api(), space, link, skip);
+    const res: PullResult = all ? await pullAll(api(), space, link, skip) : await pull(api(), space, link, skip);
     if (res.gone) return unlink(spaceId);
     link = res.link;
     if (res.changed) {
@@ -72,7 +78,7 @@ async function reconcile(spaceId: string, fromChrome: boolean): Promise<void> {
       await saveSpace(space);
     }
   }
-  const res = await push(api(), space, link);
+  const res: { link: BookmarkLink; gone?: boolean } = all ? await pushAll(api(), space, link) : await push(api(), space, link);
   if (res.gone) return unlink(spaceId);
   if (!sameLink(res.link, saved)) await saveKey(linkKey(spaceId), res.link);
 }

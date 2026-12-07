@@ -1,6 +1,7 @@
 // Page side of the bookmark mirror: link a space to a folder, or stop. The background worker does the rest.
 
 import { loadKey, removeKeys, saveKey } from '../storage/storage';
+import { ALL_FOLDER } from './mirrorAll';
 import { isTopFolder, linkKey, ROOT_KEY, type BmNode, type BookmarkLink } from './mirror';
 
 /** Only inside the installed extension (not the localhost preview). */
@@ -22,6 +23,9 @@ export const loadBookmarkLink = (spaceId: string) => loadKey<BookmarkLink>(linkK
 
 /** Start mirroring. `folderId`: one of the user's folders; '' = a new folder in "TabNest". */
 export const linkSpaceToBookmarks = (spaceId: string, folderId = '') => saveKey(linkKey(spaceId), { folderId, cols: {}, cards: {} } satisfies BookmarkLink);
+
+/** Put every Chrome bookmark in this space, each folder a collection (see mirrorAll.ts). */
+export const linkAllToSpace = (spaceId: string) => saveKey(linkKey(spaceId), { folderId: ALL_FOLDER, mode: 'all', cols: {}, cards: {} } satisfies BookmarkLink);
 
 /** Stop mirroring; optionally delete the folder (only one TabNest made). */
 export async function unlinkSpaceFromBookmarks(spaceId: string, removeFolder: boolean): Promise<void> {
@@ -55,9 +59,14 @@ export async function listBookmarkFolders(exceptSpaceId?: string): Promise<Folde
   const [tree] = (await chrome.bookmarks.getTree()) as BmNode[];
   const all = await chrome.storage.local.get(null);
   const spaces = new Map<string, string>(); // folder id -> space id
+  let allSpace = ''; // a space holding all bookmarks: then every folder is taken
   for (const [k, v] of Object.entries(all)) {
-    if (k.startsWith('bmlink:') && k !== linkKey(exceptSpaceId ?? '') && (v as BookmarkLink).folderId) spaces.set((v as BookmarkLink).folderId, k.slice('bmlink:'.length));
+    if (!k.startsWith('bmlink:') || k === linkKey(exceptSpaceId ?? '')) continue;
+    const l = v as BookmarkLink;
+    if (l.mode === 'all') allSpace = k.slice('bmlink:'.length);
+    else if (l.folderId) spaces.set(l.folderId, k.slice('bmlink:'.length));
   }
+  if (allSpace) spaces.set(ALL_FOLDER, allSpace);
   const names = new Map<string, string>();
   for (const id of spaces.values()) {
     const sp = all[`space:${id}`] as { name?: string } | undefined;
@@ -86,8 +95,13 @@ export async function listBookmarkFolders(exceptSpaceId?: string): Promise<Folde
     // The spaces inside "TabNest" don't stop the bar from being a space (it leaves that folder out).
     return n.id !== rootId && (inside || !!here);
   };
+  const allName = allSpace ? names.get(allSpace) : undefined;
   for (const top of tree.children ?? []) {
     if (!isTopFolder(top)) continue;
+    if (allName) {
+      walk(top, 0, top.title, allName);
+      continue;
+    }
     if (!top.children?.length && top !== tree.children![0]) continue; // e.g. an empty "Mobile bookmarks"
     walk(top, 0, top.title);
   }
