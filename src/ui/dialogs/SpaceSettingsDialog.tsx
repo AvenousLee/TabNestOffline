@@ -66,7 +66,7 @@ export function SpaceSettingsDialog({ space, initialTab = 'general', onClose }: 
   const bmWas = bmLink ? bmLink.folderId || BM_NEW : BM_NONE;
   const bm = useBookmarkFolders(space.id);
   // Another space already holds all bookmarks: then Chrome's top folders show as inside it.
-  const bmAllTaken = !!bm.folders?.some((f) => f.depth === 0 && f.taken?.startsWith('Inside'));
+  const bmAllTaken = !!bm.folders?.some((f) => f.depth === 0 && f.alsoIn?.length);
   useEffect(() => {
     if (!canMirrorBookmarks()) return;
     void loadBookmarkLink(space.id).then((l) => {
@@ -194,7 +194,7 @@ export function SpaceSettingsDialog({ space, initialTab = 'general', onClose }: 
                     {bm.folders?.map((f) => (
                       <option key={f.id} value={f.id} disabled={!!f.taken}>
                         {'   '.repeat(f.depth)}
-                        {f.title} ({f.taken ?? countText(f)})
+                        {f.title} ({f.taken ?? `${countText(f)}${f.alsoIn ? `, also in ${f.alsoIn.join(', ')}` : ''}`})
                       </option>
                     ))}
                   </select>

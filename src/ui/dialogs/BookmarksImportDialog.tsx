@@ -39,13 +39,6 @@ export function BookmarksImportDialog({ onClose }: { onClose: () => void }) {
   const { access, folders, ask } = useBookmarkFolders();
   const [picked, setPicked] = useState<string[]>([]);
   const toggle = (id: string) => setPicked((old) => (old.includes(id) ? old.filter((x) => x !== id) : [...old, id]));
-  // Picking a folder rules out folders inside it and around it (they'd hold the same bookmarks).
-  const blocked = (f: FolderChoice) =>
-    picked.some((id) => {
-      if (id === f.id) return false;
-      const p = folders!.find((x) => x.id === id)!;
-      return f.path.startsWith(`${p.path} › `) || p.path.startsWith(`${f.path} › `);
-    });
 
   const add = () => {
     const chosen = folders!.filter((f) => picked.includes(f.id));
@@ -86,13 +79,13 @@ export function BookmarksImportDialog({ onClose }: { onClose: () => void }) {
       {folders && (
         <div className="cal-choose bm-folders">
           {folders.map((f) => {
-            const off = !!f.taken || blocked(f);
+            const off = !!f.taken;
             return (
-              <label key={f.id} className={`check cal-choose-row${off ? ' off' : ''}`} style={{ paddingLeft: 4 + f.depth * 18 }} title={f.taken ?? (blocked(f) ? 'Inside or around a folder you ticked' : f.path)}>
+              <label key={f.id} className={`check cal-choose-row${off ? ' off' : ''}`} style={{ paddingLeft: 4 + f.depth * 18 }} title={f.taken ?? (f.alsoIn ? `${f.path}: also shown in ${f.alsoIn.join(', ')}; both stay the same as Chrome` : f.path)}>
                 <input type="checkbox" checked={picked.includes(f.id)} disabled={off} onChange={() => toggle(f.id)} />
                 <Icon name={f.depth === 0 ? 'bookmark' : 'folder'} size={14} />
                 <span className="cal-choose-name">{f.title}</span>
-                <span className="muted small">{f.taken ?? countText(f)}</span>
+                <span className="muted small">{f.taken ?? `${countText(f)}${f.alsoIn ? ` · also in ${f.alsoIn.join(', ')}` : ''}`}</span>
               </label>
             );
           })}

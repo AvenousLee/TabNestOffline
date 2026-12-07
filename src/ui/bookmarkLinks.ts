@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import { useStore } from '../store/store';
 import { canMirrorBookmarks, hasBookmarkAccess, linkAllToSpace, requestBookmarkAccess, unlinkSpaceFromBookmarks } from '../bookmarks/links';
-import { isTopFolder, type BookmarkLink } from '../bookmarks/mirror';
+import type { BookmarkLink } from '../bookmarks/mirror';
 import { ALL_SPACE_NAME } from '../bookmarks/mirrorAll';
 
 async function links(): Promise<Record<string, BookmarkLink>> {
@@ -60,14 +60,6 @@ export function useLinkAllBookmarks(open = true): () => void {
       if (already) {
         if (open) s.setActive(already);
         return;
-      }
-      // Spaces linked to Chrome's own top folders (Bookmarks bar, Other bookmarks) would hold the same bookmarks: unlink them.
-      const tops = new Set(((await chrome.bookmarks.getTree())[0].children ?? []).filter(isTopFolder).map((n) => n.id));
-      for (const [id, l] of Object.entries(current)) {
-        if (tops.has(l.folderId)) {
-          await unlinkSpaceFromBookmarks(id, false);
-          delete current[id];
-        }
       }
       const again = useStore.getState().spaces.find((x) => x.name === ALL_SPACE_NAME && !current[x.id]);
       const id = again?.id ?? s.addSpace(ALL_SPACE_NAME);

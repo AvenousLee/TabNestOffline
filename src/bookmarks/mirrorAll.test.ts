@@ -125,3 +125,38 @@ describe('all bookmarks in one space', () => {
     expect(res.space.collections.length).toBe(sp.collections.length);
   });
 });
+
+describe('a folder in two spaces', () => {
+  it('a change in one space reaches the other through Chrome', async () => {
+    const { api, sp: all, link: allLink, ids } = await setup();
+    // Space B shows just the "To read novel" folder.
+    const b0: Space = { id: 'b', name: 'Novels', color: '#000', updatedAt: '2026-01-01T00:00:00.000Z', share: { mode: 'snapshot' }, collections: [] };
+    const { pairFolder, pull, push } = await import('./mirror');
+    let b = await pull(api, b0, await pairFolder(api, b0, ids.novels));
+    expect(b.space.collections.map((c) => [c.name, c.cards.map((k) => k.title)])).toEqual([['Loose bookmarks', ['Book 1', 'Book 2']]]);
+
+    // Organise in B: Book 2 first, Book 1 renamed.
+    const loose = b.space.collections[0];
+    const bEdited: Space = { ...b.space, collections: [{ ...loose, cards: [loose.cards[1], { ...loose.cards[0], title: 'Book one' }] }] };
+    const bPushed = await push(api, bEdited, b.link);
+    // The "all" space picks it up from Chrome.
+    let a = await pullAll(api, all, allLink);
+    expect(a.space.collections.find((c) => c.name === 'To read novel')!.cards.map((k) => k.title)).toEqual(['Book 2', 'Book one']);
+
+    // Organise in the "all" space: move Steam into the novels folder.
+    const game = a.space.collections.find((c) => c.name === 'Game')!;
+    const novels = a.space.collections.find((c) => c.name === 'To read novel')!;
+    const aEdited: Space = {
+      ...a.space,
+      collections: a.space.collections.map((c) => (c === game ? { ...c, cards: [] } : c === novels ? { ...c, cards: [...c.cards, game.cards[0]] } : c)),
+    };
+    const aPushed = await pushAll(api, aEdited, a.link);
+    b = await pull(api, bEdited, bPushed.link);
+    expect(b.space.collections[0].cards.map((k) => k.title)).toEqual(['Book 2', 'Book one', 'Steam']);
+
+    // Settled: neither has anything more to do.
+    a = await pullAll(api, aEdited, aPushed.link);
+    expect(a.changed).toBe(false);
+    expect((await pull(api, b.space, b.link)).changed).toBe(false);
+  });
+});

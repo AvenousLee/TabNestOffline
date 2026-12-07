@@ -51,7 +51,7 @@ async function reconcile(spaceId: string, fromChrome: boolean): Promise<void> {
   const all = link.mode === 'all';
   if (all && link.hash === undefined) {
     // Just turned on "all bookmarks": pair up what matches (e.g. the same space linked before), then take in the rest.
-    link = await pairAll(api(), space, new Set([...others, ...(rootId ? [rootId] : [])]));
+    link = await pairAll(api(), space, new Set(rootId ? [rootId] : []));
     fromChrome = true;
   } else if (!link.folderId) {
     // A new folder in "TabNest" (or one with the same name, made on another PC).
@@ -64,8 +64,9 @@ async function reconcile(spaceId: string, fromChrome: boolean): Promise<void> {
     link = { ...(await pairFolder(api(), space, link.folderId)), ...(link.made ? { made: true } : {}) };
     fromChrome = true;
   }
-  // Folders that belong elsewhere: the "TabNest" folder and other linked spaces.
-  const skip = new Set([...others, ...(rootId ? [rootId] : [])]);
+  // Left out: the "TabNest" folder (it holds spaces of their own). Folders in other spaces stay in: several spaces
+  // may show the same folder, and as each one follows Chrome, a change made in one reaches the others.
+  const skip = new Set(rootId ? [rootId] : []);
 
   // Pull only when TabNest has nothing new for the bookmarks; otherwise TabNest's edit wins.
   const tabnestChanged = link.hash !== undefined && link.hash !== shapeOf(space);

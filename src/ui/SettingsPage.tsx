@@ -585,11 +585,9 @@ The space and your bookmarks both stay; they just no longer change together.`)) 
             <b>Show my Chrome bookmarks in TabNest</b>
             <span className="muted small">{!all?.access ? 'Chrome asks once for access to your bookmarks.' : all.spaceId ? `In the space “${space?.name ?? 'Chrome bookmarks'}”.` : 'Not linked yet.'}</span>
           </label>
-          {!all?.spaceId && (
-            <button type="button" className="link-btn" onClick={onPick}>
-              Or choose folders to show as separate spaces…
-            </button>
-          )}
+          <button type="button" className="link-btn" onClick={onPick}>
+            Also show a folder as its own space… <span className="muted small">(it stays in both, kept the same)</span>
+          </button>
         </>
       )}
     </Section>

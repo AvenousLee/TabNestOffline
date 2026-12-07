@@ -230,6 +230,8 @@ Other bookmarks / To read         -> collection "To read"
 
 **Or one folder per space.** *Space settings → General → Chrome bookmarks* links a space to one folder (its sub folders become
 collections, bookmarks not in a sub folder go into **Loose bookmarks**), or to a new folder in **TabNest** on the bookmarks bar.
+A folder can be in several spaces, e.g. in **Chrome bookmarks** and in a space of its own (*Settings → Also show a folder as
+its own space…*): each space follows Chrome, so organising it in one updates the others.
 
 - Chrome asks once for access to your bookmarks. Note cards (no link) and card descriptions, pictures and locks stay in TabNest only.
 - Chrome's own folders (Bookmarks bar, Other bookmarks) are never renamed or deleted. Deleting the space in TabNest keeps the bookmarks.

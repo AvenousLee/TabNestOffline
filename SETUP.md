@@ -152,7 +152,8 @@ when others import or re-share it (they show up as "Shared by"), so anyone holdi
    are in **Bookmarks bar**). The same switch is in **Settings → General → Chrome bookmarks**.
 2. Organise either side: move cards, rename, reorder, add or delete collections in TabNest and Chrome's bookmarks change;
    edits in Chrome show up in TabNest. Deleting a collection deletes that folder and its bookmarks.
-3. **Or one folder as its own space:** space ⋯ → **Space settings → General → Chrome bookmarks** → pick a folder → **Save**.
+3. **A folder as its own space too:** **Settings → General → Also show a folder as its own space…** (or space ⋯ → **Space settings →
+   General → Chrome bookmarks**). The folder stays in **Chrome bookmarks** as well; organise it in either space and the other follows.
 4. To stop: switch it off in Settings (or choose **Not linked** in Space settings). The space and your bookmarks both stay.
 
 ## 5. Move TabNest to another device (backup & restore)

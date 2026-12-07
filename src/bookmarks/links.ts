@@ -48,9 +48,11 @@ export interface FolderChoice {
   path: string;
   folders: number;
   bookmarks: number;
+  /** Spaces that already show this folder as part of them (informational: it can still become a space). */
+  alsoIn?: string[];
   /** The space already linked to this folder. */
   spaceId?: string;
-  /** Why it can't be chosen (already a space, or inside / around one). */
+  /** Why it can't be chosen (already that space). */
   taken?: string;
 }
 
@@ -75,35 +77,26 @@ export async function listBookmarkFolders(exceptSpaceId?: string): Promise<Folde
   const rootId = all[ROOT_KEY] as string | undefined;
 
   const out: FolderChoice[] = [];
-  /** Returns whether a linked folder is somewhere inside. */
-  const walk = (n: BmNode, depth: number, path: string, above?: string): boolean => {
+  // A folder can be in several spaces (e.g. all bookmarks in one space, and a folder of them in another):
+  // they all follow Chrome. Only the same folder twice, or the "TabNest" folder itself, can't be chosen.
+  const walk = (n: BmNode, depth: number, path: string, above: string[]) => {
     const kids = n.children ?? [];
     const here = spaces.get(n.id);
     const item: FolderChoice = { id: n.id, title: n.title || 'Untitled', depth, path, folders: kids.filter((c) => !c.url).length, bookmarks: kids.filter((c) => c.url).length };
     if (here) {
       item.taken = `Already the space “${names.get(here)}”`;
       item.spaceId = here;
-    }
-    else if (n.id === rootId) item.taken = 'Holds the spaces TabNest shows in bookmarks';
-    else if (above) item.taken = `Inside the space “${above}”`;
+    } else if (n.id === rootId) item.taken = 'Holds the spaces TabNest shows in bookmarks';
+    if (above.length) item.alsoIn = above;
     out.push(item);
-    let inside = false;
-    // A space on the bar leaves the "TabNest" folder out, so the spaces in there aren't inside it.
-    const under = n.id === rootId ? undefined : here ? names.get(here) : above;
-    for (const c of kids) if (!c.url) inside = walk(c, depth + 1, `${path} › ${c.title || 'Untitled'}`, under) || inside;
-    if (inside && !item.taken) item.taken = 'Has a space inside it';
-    // The spaces inside "TabNest" don't stop the bar from being a space (it leaves that folder out).
-    return n.id !== rootId && (inside || !!here);
+    const under = here ? [...above, names.get(here)!] : above;
+    for (const c of kids) if (!c.url) walk(c, depth + 1, `${path} › ${c.title || 'Untitled'}`, under);
   };
   const allName = allSpace ? names.get(allSpace) : undefined;
   for (const top of tree.children ?? []) {
     if (!isTopFolder(top)) continue;
-    if (allName) {
-      walk(top, 0, top.title, allName);
-      continue;
-    }
     if (!top.children?.length && top !== tree.children![0]) continue; // e.g. an empty "Mobile bookmarks"
-    walk(top, 0, top.title);
+    walk(top, 0, top.title, allName ? [allName] : []);
   }
   return out;
 }
