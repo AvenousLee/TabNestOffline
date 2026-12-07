@@ -207,6 +207,26 @@ TabNest remembers the last version both sides agreed on, then on each check:
 Checks run when you open a new tab (at most every 2 minutes) and every 15 minutes in the background. The toolbar badge
 shows how many spaces have an update waiting. Every upload is a normal git commit, so you can see the history or roll back in Forgejo/GitHub.
 
+If Chrome hasn't allowed TabNest to reach a self-hosted server (for example after a restore), the red banner says so and offers
+**Allow access**.
+
+## Spaces in Chrome bookmarks
+
+*Space settings → General →* **Show this space in Chrome bookmarks** mirrors a space as a bookmark folder, both ways:
+
+```
+Bookmarks bar / TabNest / <space> / <collection> / <card bookmarks>
+```
+
+- Edit either side (rename, add, move, delete) and the other follows, even with no TabNest tab open (the background worker does it).
+- Chrome asks once for access to your bookmarks the first time you turn it on.
+- Note cards (no link) and card descriptions, pictures and locks stay in TabNest only. Bookmarks dropped straight into the space
+  folder move into an **Unsorted** collection; deeper sub-folders stay in Chrome only.
+- Deleting the folder in Chrome stops the mirror (the space stays). Turning it off asks whether to delete the folder too.
+- It's a per-device setting, not synced or backed up. With Chrome's bookmark sync on several PCs, turning it on again finds the
+  existing folder instead of making a second one.
+- A space that follows someone else is only mirrored one way (their copy wins).
+
 ## Backup & restore
 
 *Settings → Backup & restore* → **Download backup** saves all spaces and settings as one `.json` file;
@@ -286,7 +306,8 @@ The link can include `{version}` and `{browser}`: TabNest fills them in. With Go
 | `src/about.ts` | Credits shown in *Settings → About TabNest* |
 | `src/browser/tabs.ts` | All Chrome tab/permission calls. Port this one file to support Edge or Firefox |
 | `src/storage/storage.ts` | chrome.storage (or localStorage in dev), one key per space |
-| `src/background.ts` | Service worker: 15-minute update checks, toolbar badge |
+| `src/bookmarks/` | Space ↔ Chrome bookmark folder mirror (`mirror.ts`, tested), its background runner and the on/off switch |
+| `src/background.ts` | Service worker: 15-minute update checks, toolbar badge, bookmark mirror |
 | `src/ui/` | React UI (`SettingsPage`, `calendar/`, `dialogs/`, …) |
 
 ## Ideas for later

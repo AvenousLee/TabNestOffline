@@ -1,4 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import type { BookmarkLink } from '../../bookmarks/mirror';
+import { canMirrorBookmarks, linkSpaceToBookmarks, loadBookmarkLink, requestBookmarkAccess, showBookmarkFolder, unlinkSpaceFromBookmarks } from '../../bookmarks/links';
+import { followsOthers } from '../../sync/engine';
 import type { ShareSettings, Space, SyncConfig, UpdatePolicy } from '../../types';
 import { defaultSpaceId, useStore } from '../../store/store';
 import { requestHostAccess } from '../../browser/tabs';
@@ -50,6 +53,21 @@ export function SpaceSettingsDialog({ space, initialTab = 'general', onClose }: 
   const wasDefault = defaultSpaceId(s.spaces, s.prefs) === space.id;
   const chosenDefault = s.prefs.startSpaceId === space.id;
   const [isDefault, setIsDefault] = useState(wasDefault);
+  // Shown as a Chrome bookmark folder (device-only setting, kept by the background worker).
+  const [bmLink, setBmLink] = useState<BookmarkLink | undefined>();
+  const [inBookmarks, setInBookmarks] = useState(false);
+  useEffect(() => {
+    if (!canMirrorBookmarks()) return;
+    void loadBookmarkLink(space.id).then((l) => {
+      setBmLink(l);
+      setInBookmarks(!!l);
+    });
+  }, [space.id]);
+  const toggleBookmarks = (on: boolean) => {
+    if (!on) return setInBookmarks(false);
+    // Straight from the click: Chrome asks once for access to the bookmarks.
+    void requestBookmarkAccess().then(setInBookmarks);
+  };
 
   const sameTarget = (a: SyncConfig['target'] | undefined, b: SyncConfig['target']) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -70,6 +88,13 @@ export function SpaceSettingsDialog({ space, initialTab = 'general', onClose }: 
     if (newName !== space.name || color !== space.color) s.updateSpaceMeta(space.id, { name: newName, color });
     s.updateSpaceSettings(space.id, { sync, share });
     if (isDefault !== wasDefault) s.savePrefs({ ...useStore.getState().prefs, startSpaceId: isDefault ? space.id : undefined });
+    if (inBookmarks && !bmLink) void linkSpaceToBookmarks(space.id);
+    if (!inBookmarks && bmLink) {
+      const removeFolder = confirm(
+        `Stop showing “${newName}” in Chrome bookmarks.\n\nAlso delete its bookmark folder?\nOK = delete the folder · Cancel = keep the bookmarks (no longer linked)`,
+      );
+      void unlinkSpaceFromBookmarks(space.id, removeFolder);
+    }
     onClose();
     if (sync) void s.syncNow(space.id, true);
   };
@@ -134,6 +159,26 @@ export function SpaceSettingsDialog({ space, initialTab = 'general', onClose }: 
                 <input type="checkbox" checked={isDefault} disabled={wasDefault && !chosenDefault} onChange={(e) => setIsDefault(e.target.checked)} />
                 <Icon name="home" size={14} /> Open this space in every new tab
               </label>
+            </Field>
+            <Field
+              label="Chrome bookmarks"
+              hint={
+                !canMirrorBookmarks()
+                  ? 'Available in the installed TabNest extension.'
+                  : followsOthers(space)
+                    ? 'This space follows someone else, so the folder only mirrors it: changes made in Chrome are replaced.'
+                    : 'The space becomes a folder in “TabNest” on the bookmarks bar, each collection a folder inside it. Edits on either side show up on the other.'
+              }
+            >
+              <label className="check" style={{ margin: 0 }}>
+                <input type="checkbox" checked={inBookmarks} disabled={!canMirrorBookmarks()} onChange={(e) => toggleBookmarks(e.target.checked)} />
+                <Icon name="bookmark" size={14} /> Show this space in Chrome bookmarks
+              </label>
+              {bmLink?.folderId && inBookmarks && (
+                <button type="button" className="link-btn" onClick={() => showBookmarkFolder(bmLink.folderId)}>
+                  Open the folder in Chrome bookmarks
+                </button>
+              )}
             </Field>
 
             <div className="danger-zone">

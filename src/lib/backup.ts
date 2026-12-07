@@ -17,7 +17,7 @@ export interface Backup {
   data: Record<string, unknown>;
 }
 
-const SKIP = [/^calcache:/, /^calgcache:/, /^calgtoken:/, /^lastWrite$/, /^tabnest-print-job$/];
+const SKIP = [/^calcache:/, /^calgcache:/, /^calgtoken:/, /^lastWrite$/, /^tabnest-print-job$/, /^bmlink:/, /^bmroot$/];
 
 export function makeBackup(all: Record<string, unknown>, withSecrets: boolean, now = new Date()): Backup {
   const data: Record<string, unknown> = {};

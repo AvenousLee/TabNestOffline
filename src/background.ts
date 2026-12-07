@@ -4,6 +4,10 @@
 import { loadAll, loadSpace, savePending, saveSpace } from './storage/storage';
 import { mergeSyncResult, syncSpace } from './sync/engine';
 import { setBadge } from './browser/tabs';
+import { checkAllBookmarks, startBookmarkMirror } from './bookmarks/worker';
+
+// Spaces shown as Chrome bookmark folders (Space settings) stay the same both ways.
+startBookmarkMirror();
 
 const ALARM = 'tabnest-sync';
 const PERIOD_MINUTES = 15;
@@ -27,11 +31,13 @@ async function checkAll(): Promise<void> {
 
 chrome.runtime.onInstalled.addListener(() => {
   void chrome.alarms.create(ALARM, { periodInMinutes: PERIOD_MINUTES, delayInMinutes: 1 });
+  checkAllBookmarks();
 });
 
 chrome.runtime.onStartup.addListener(() => {
   void chrome.alarms.create(ALARM, { periodInMinutes: PERIOD_MINUTES, delayInMinutes: 1 });
   void checkAll();
+  checkAllBookmarks();
 });
 
 chrome.alarms.onAlarm.addListener((alarm) => {

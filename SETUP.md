@@ -145,6 +145,13 @@ They then import your `.html` file, or create a space → **Git repository** →
 **Owner:** the first time you share a space, your name and contact from **Shared by** become its **owner**. The owner stays with the space
 when others import or re-share it (they show up as "Shared by"), so anyone holding a copy (HTML or PDF) can reach the original owner.
 
+## Spaces in Chrome bookmarks
+
+1. Open a space's **Space settings → General** and tick **Show this space in Chrome bookmarks** → **Allow** (asked once) → **Save**.
+2. A folder **TabNest → <space>** appears on the bookmarks bar, with one sub-folder per collection.
+3. Edit either side: rename, add, move or delete a bookmark or folder in Chrome and the space follows; edits in TabNest go to the bookmarks.
+4. To stop: untick it and Save. TabNest asks whether to delete the folder or keep the bookmarks.
+
 ## 5. Move TabNest to another device (backup & restore)
 
 1. On this device: **Settings → Backup & restore** → **Download backup**. Tick *Include secrets* only if you want Git tokens,
@@ -176,7 +183,8 @@ nothing from your spaces is sent. If the button says the form isn't available ye
 | New tab still shows Google | `chrome://extensions` → TabNest is **On**; open a new tab and choose **Keep it** if Chrome asks. |
 | Blank new tab | Reload TabNest in `chrome://extensions`. If it's still blank: right-click the page → **Inspect** → **Console**, and send the red error text. |
 | "Could not reach the server" | Check VPN / company network. (The localhost preview can't reach the company Forgejo; the installed extension can.) |
-| Red **Sync problem** | Hover it to read the error. Usually **Update token**, or check the branch under *Change name or branch*. |
+| Red **Sync problem** | Hover it to read the error. Usually **Update token**, or check the branch under *Change name or branch*. If it says TabNest isn't allowed to reach the server, click **Allow access**. |
+| A space stopped showing in bookmarks | Its folder was deleted in Chrome, which ends the mirror. Tick **Show this space in Chrome bookmarks** again. |
 | Chrome warns about developer-mode extensions on start | Expected for unpacked extensions; click **Keep**/close it. |
 | Removing TabNest | Download a backup first (Settings → Backup & restore). `chrome://extensions` → **Remove** deletes its local data; synced spaces stay in your repos. |
 | Forgot the master password | **Forgot the master password?** → type your secret words, pick your picture, set a new one. Without them, locked descriptions stay locked; other content is unaffected. |
