@@ -25,6 +25,20 @@ async function setup() {
 const names = (sp: Space) => sp.collections.map((c) => [c.name, c.cards.map((k) => k.title)]);
 
 describe('all bookmarks in one space', () => {
+  it('hides folders that only hold other folders', async () => {
+    const { api, sp, link } = await setup();
+    const box = await api.create({ parentId: '2', title: 'Box' });
+    const inner = await api.create({ parentId: box.id, title: 'Inner' });
+    await api.create({ parentId: inner.id, title: 'X', url: 'https://x.example/' });
+    await api.create({ parentId: '2', title: 'Empty' });
+    const res = await pullAll(api, sp, link);
+    const names = res.space.collections.map((c) => c.name);
+    expect(names).toContain('Box / Inner');
+    expect(names).toContain('Empty'); // empty, but no sub folders: somewhere to put bookmarks
+    expect(names).not.toContain('Box');
+    expect((await pushAll(api, res.space, res.link)).link.cols).toEqual(res.link.cols);
+  });
+
   it('makes every folder a collection, in Chrome order', async () => {
     const { sp } = await setup();
     expect(names(sp)).toEqual([
@@ -155,8 +169,10 @@ describe('a folder in two spaces', () => {
     expect(b.space.collections[0].cards.map((k) => k.title)).toEqual(['Book 2', 'Book one', 'Steam']);
 
     // Settled: neither has anything more to do.
+    // Game now only holds a folder, so it is no longer shown; after that nothing changes.
     a = await pullAll(api, aEdited, aPushed.link);
-    expect(a.changed).toBe(false);
+    expect(a.space.collections.some((c) => c.name === 'Game')).toBe(false);
+    expect((await pullAll(api, a.space, a.link)).changed).toBe(false);
     expect((await pull(api, b.space, b.link)).changed).toBe(false);
   });
 });

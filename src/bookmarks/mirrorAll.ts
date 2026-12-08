@@ -1,11 +1,11 @@
 // "All bookmarks" mirror: one space holds every Chrome bookmark, each folder a collection.
 //
-//   Bookmarks bar                    -> collection "Bookmarks bar" (the bookmarks right on the bar)
+//   Bookmarks bar                    -> collection "Bookmarks bar" (the bookmarks right on the bar, if any)
 //   Bookmarks bar / Game             -> collection "Game"
 //   Bookmarks bar / Game / Old games -> collection "Game / Old games" (folders inside folders too, named by their path)
 //   Other bookmarks / …              -> the same
 //
-// A collection's cards are the bookmarks directly in its folder. TabNest has no folder tree, so:
+// A collection's cards are the bookmarks directly in its folder. Folders that only hold other folders aren't shown. TabNest has no folder tree, so:
 //  - collections of folders that sit side by side in Chrome keep Chrome's order among themselves;
 //  - a new collection made in TabNest becomes a folder in "Other bookmarks";
 //  - deleting a collection deletes its folder, but folders inside it move up a level (they are collections too).
@@ -98,7 +98,14 @@ export async function pullAll(api: BookmarkApi, space: Space, link: BookmarkLink
   const all = folders(tree, skip);
   const byId = new Map(all.map((e) => [e.node.id, { ...e.node, parentId: e.parentId }]));
   const pathOf = pathFinder((id) => byId.get(id), (id) => !!all.find((e) => e.node.id === id)?.top);
-  const entries = all.filter((e, i) => !e.top || i === 0 || colByFolder[e.node.id] || (e.node.children ?? []).some((c) => c.url));
+  // A folder that only holds other folders (e.g. "Game" holding "Game / GenshinImpact") isn't shown: it would be an empty
+  // collection. Empty folders without sub folders are (somewhere to put bookmarks), and so is any collection with notes.
+  const hasNotes = (id: string) => !!oldCols.get(colByFolder[id])?.cards.some((k) => !link.cards[k.id]);
+  const entries = all.filter((e) => {
+    const kids = e.node.children ?? [];
+    if (kids.some((c) => c.url) || hasNotes(e.node.id)) return true;
+    return !e.top && !kids.some((c) => !c.url);
+  });
 
   const colFor = new Map<string, Collection>(); // folder id -> collection
   for (const e of entries) {
