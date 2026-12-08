@@ -218,12 +218,13 @@ bookmarks in TabNest**) asks for access once and makes the space **Chrome bookma
 ```
 Bookmarks bar                     -> collection "Bookmarks bar" (bookmarks right on the bar)
 Bookmarks bar / Game              -> collection "Game"
-Bookmarks bar / Game / Old games  -> collection "Old games" (folders inside folders too)
+Bookmarks bar / Game / Genshin    -> collection "Game / Genshin" (folders inside folders too, named by their path)
 Other bookmarks / To read         -> collection "To read"
 ```
 
 - Organise in TabNest (move cards, rename, reorder, add or delete collections) and Chrome's bookmarks change; edit in Chrome and the
   space follows, even with no TabNest tab open. Reading your bookmarks moves nothing.
+- Renaming "Game / Genshin" to "Game / Genshin Impact" (or just "Genshin Impact") renames only that folder.
 - Folders that sit side by side in Chrome keep TabNest's order among them. A new collection becomes a folder in *Other bookmarks*.
   Deleting a collection deletes its folder (and its bookmarks); folders inside it move up a level.
 - Switching it off keeps the space and the bookmarks; switching on again reuses the same space.

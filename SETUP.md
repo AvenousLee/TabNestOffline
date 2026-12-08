@@ -148,8 +148,8 @@ when others import or re-share it (they show up as "Shared by"), so anyone holdi
 ## Spaces in Chrome bookmarks
 
 1. **All your bookmarks in one space:** click **Add Chrome bookmarks** in the sidebar → **Allow** (Chrome asks once). That is all:
-   the space **Chrome bookmarks** shows each Chrome folder as a collection (folders inside folders too; bookmarks right on the bar
-   are in **Bookmarks bar**). The same switch is in **Settings → General → Chrome bookmarks**.
+   the space **Chrome bookmarks** shows each Chrome folder as a collection (folders inside folders too, named by their path, e.g.
+   **Game / GenshinImpact**; bookmarks right on the bar are in **Bookmarks bar**). The same switch is in **Settings → General → Chrome bookmarks**.
 2. Organise either side: move cards, rename, reorder, add or delete collections in TabNest and Chrome's bookmarks change;
    edits in Chrome show up in TabNest. Deleting a collection deletes that folder and its bookmarks.
 3. **A folder as its own space too:** **Settings → General → Also show a folder as its own space…** (or space ⋯ → **Space settings →

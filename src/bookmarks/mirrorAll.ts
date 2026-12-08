@@ -2,7 +2,7 @@
 //
 //   Bookmarks bar                    -> collection "Bookmarks bar" (the bookmarks right on the bar)
 //   Bookmarks bar / Game             -> collection "Game"
-//   Bookmarks bar / Game / Old games -> collection "Old games" (folders inside folders too)
+//   Bookmarks bar / Game / Old games -> collection "Game / Old games" (folders inside folders too, named by their path)
 //   Other bookmarks / …              -> the same
 //
 // A collection's cards are the bookmarks directly in its folder. TabNest has no folder tree, so:
@@ -38,6 +38,20 @@ function folders(tree: BmNode, skip: Set<string>): Entry[] {
   return out;
 }
 
+/** Shown between folder names in a collection's name: "Game / GenshinImpact". */
+export const PATH_SEP = ' / ';
+
+/** A folder's path below Chrome's top folder: "Game / GenshinImpact" ('' for a top folder). */
+function pathFinder(get: (id: string) => BmNode | undefined, isTop: (id: string) => boolean) {
+  const pathOf = (id: string): string => {
+    const n = get(id);
+    if (!n || isTop(id)) return '';
+    const up = n.parentId ? pathOf(n.parentId) : '';
+    return up ? up + PATH_SEP + n.title : n.title;
+  };
+  return pathOf;
+}
+
 /** Re-fill the spots that `members` take in `list` with `members` in the wanted order; everything else stays put. */
 function refill<T>(list: T[], isMember: (x: T) => boolean, wanted: T[]): T[] {
   const queue = [...wanted];
@@ -49,9 +63,12 @@ function refill<T>(list: T[], isMember: (x: T) => boolean, wanted: T[]): T[] {
 export async function pairAll(api: BookmarkApi, space: Space, skip: Set<string> = new Set()): Promise<BookmarkLink> {
   const link: BookmarkLink = { folderId: ALL_FOLDER, mode: 'all', cols: {}, cards: {} };
   const entries = folders((await api.getTree())[0], skip);
+  const byId = new Map(entries.map((e) => [e.node.id, { ...e.node, parentId: e.parentId }]));
+  const pathOf = pathFinder((id) => byId.get(id), (id) => !!entries.find((e) => e.node.id === id)?.top);
   const used = new Set<string>();
   for (const col of space.collections) {
-    const e = entries.find((x) => x.node.title === col.name && !used.has(x.node.id));
+    const named = (x: Entry) => !used.has(x.node.id) && (x.top ? x.node.title : pathOf(x.node.id)) === col.name;
+    const e = entries.find(named) ?? entries.find((x) => x.node.title === col.name && !used.has(x.node.id));
     if (!e) continue;
     used.add(e.node.id);
     link.cols[col.id] = e.node.id;
@@ -78,14 +95,17 @@ export async function pullAll(api: BookmarkApi, space: Space, link: BookmarkLink
   const placed = new Set<string>();
 
   // The bar is always a collection (somewhere to put bookmarks); other top folders when they hold bookmarks.
-  const entries = folders(tree, skip).filter((e, i) => !e.top || i === 0 || colByFolder[e.node.id] || (e.node.children ?? []).some((c) => c.url));
+  const all = folders(tree, skip);
+  const byId = new Map(all.map((e) => [e.node.id, { ...e.node, parentId: e.parentId }]));
+  const pathOf = pathFinder((id) => byId.get(id), (id) => !!all.find((e) => e.node.id === id)?.top);
+  const entries = all.filter((e, i) => !e.top || i === 0 || colByFolder[e.node.id] || (e.node.children ?? []).some((c) => c.url));
 
   const colFor = new Map<string, Collection>(); // folder id -> collection
   for (const e of entries) {
     const f = e.node;
     const old = colByFolder[f.id] ? oldCols.get(colByFolder[f.id]) : undefined;
     // Chrome's own top folders can't be renamed, so a name given in TabNest stays.
-    const name = e.top && old ? old.name : f.title || old?.name || 'Untitled';
+    const name = e.top && old ? old.name : (e.top ? f.title : pathOf(f.id)) || old?.name || 'Untitled';
     const cards: Card[] = [];
     for (const b of f.children ?? []) {
       if (!b.url) continue;
@@ -157,6 +177,7 @@ export async function pushAll(api: BookmarkApi, space: Space, link: BookmarkLink
   const tops = (tree.children ?? []).filter((n) => !n.url);
   const isTop = (id: string) => tops.some((t) => t.id === id);
   const newHome = (tops[1] ?? tops[0]).id; // "Other bookmarks"
+  const pathOf = pathFinder((id) => nodes.get(id), (id) => id === tree.id || isTop(id));
 
   /** Move to `index` in `parentId` (only ever upwards, or in from another folder). */
   const place = async (id: string, parentId: string, index: number) => {
@@ -184,7 +205,15 @@ export async function pushAll(api: BookmarkApi, space: Space, link: BookmarkLink
       nodes.set(f.id, { ...f, parentId: newHome, children: [] });
       kids.set(f.id, []);
       kids.get(newHome)!.push(f.id);
-    } else if (!isTop(f.id) && f.title !== col.name) await api.update(f.id, { title: col.name });
+    } else if (!isTop(f.id) && pathOf(f.id) !== col.name) {
+      // Renamed in TabNest: "Game / Genshin" renames just this folder to "Genshin" (the part after its parent's path).
+      const up = pathOf(nodes.get(f.id)!.parentId!);
+      const title = up && col.name.startsWith(up + PATH_SEP) ? col.name.slice(up.length + PATH_SEP.length) : col.name.split(PATH_SEP).pop()!.trim() || col.name;
+      if (title !== f.title) {
+        await api.update(f.id, { title });
+        nodes.set(f.id, { ...nodes.get(f.id)!, title });
+      }
+    }
     next.cols[col.id] = f.id;
     const ids: string[] = [];
     for (const card of col.cards) {

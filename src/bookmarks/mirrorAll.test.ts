@@ -30,7 +30,7 @@ describe('all bookmarks in one space', () => {
     expect(names(sp)).toEqual([
       ['Bookmarks bar', ['Google', 'Wikipedia']],
       ['Game', ['Steam']],
-      ['Old games', ['Retro']],
+      ['Game / Old games', ['Retro']],
       ['Other bookmarks', ['Shutterstock']],
       ['To read novel', ['Book 1', 'Book 2']],
     ]);
@@ -79,7 +79,7 @@ describe('all bookmarks in one space', () => {
     const { api, sp, link } = await setup();
     const novels2 = await api.create({ parentId: '2', index: 0, title: 'Comics' });
     const res = await pullAll(api, sp, link);
-    expect(res.space.collections.map((c) => c.name)).toEqual(['Bookmarks bar', 'Game', 'Old games', 'Other bookmarks', 'Comics', 'To read novel']);
+    expect(res.space.collections.map((c) => c.name)).toEqual(['Bookmarks bar', 'Game', 'Game / Old games', 'Other bookmarks', 'Comics', 'To read novel']);
     const [a, b, c, d, comics, novels] = res.space.collections;
     await pushAll(api, { ...res.space, collections: [a, b, c, d, novels, comics] }, res.link);
     expect((await api.getChildren('2')).map((n) => n.title)).toEqual(['To read novel', 'Comics', 'Shutterstock']);
@@ -158,5 +158,34 @@ describe('a folder in two spaces', () => {
     a = await pullAll(api, aEdited, aPushed.link);
     expect(a.changed).toBe(false);
     expect((await pull(api, b.space, b.link)).changed).toBe(false);
+  });
+});
+
+describe('folders inside folders are named by their path', () => {
+  it('renaming "Game / Old games" in TabNest renames just that folder', async () => {
+    const { api, sp, link, ids } = await setup();
+    const res = await pushAll(api, { ...sp, collections: sp.collections.map((c) => (c.name === 'Game / Old games' ? { ...c, name: 'Game / Retro games' } : c)) }, link);
+    expect((await api.get(ids.old))[0].title).toBe('Retro games');
+    expect((await api.get(ids.game))[0].title).toBe('Game');
+    // Typing just a name works too.
+    const back = await pullAll(api, sp, res.link);
+    await pushAll(api, { ...back.space, collections: back.space.collections.map((c) => (c.name === 'Game / Retro games' ? { ...c, name: 'Classics' } : c)) }, back.link);
+    expect((await api.get(ids.old))[0].title).toBe('Classics');
+  });
+
+  it('renaming a parent folder in Chrome renames the paths below it', async () => {
+    const { api, sp, link, ids } = await setup();
+    await api.update(ids.game, { title: 'Games' });
+    const res = await pullAll(api, sp, link);
+    expect(res.space.collections.map((c) => c.name).slice(1, 3)).toEqual(['Games', 'Games / Old games']);
+  });
+
+  it('a folder whose own name has " / " in it stays as it is', async () => {
+    const { api, sp, link, ids } = await setup();
+    await api.update(ids.old, { title: 'NES / SNES' });
+    const res = await pullAll(api, sp, link);
+    expect(res.space.collections[2].name).toBe('Game / NES / SNES');
+    await pushAll(api, res.space, res.link);
+    expect((await api.get(ids.old))[0].title).toBe('NES / SNES');
   });
 });
